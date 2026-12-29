@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, User, ShieldCheck, Moon, LogOut } from "lucide-react";
 import RegistroAutomaticoCard from "../features/notificaciones/RegistroAutomaticoCard";
+import WidgetTarjetasCard from "../features/widget/WidgetTarjetasCard";
 import { supabase } from "../shared/lib/supabaseClient";
 
 export default function AjustesView({ session, tarjetas = [], onCambioTarjetas, oscuro, onToggleOscuro, onBack }) {
@@ -168,6 +169,8 @@ export default function AjustesView({ session, tarjetas = [], onCambioTarjetas, 
         </section>
 
         <RegistroAutomaticoCard tarjetas={tarjetas} onCambio={onCambioTarjetas} />
+
+        <WidgetTarjetasCard />
 
         <section className="ajustes-section">
           <h3 className="ajustes-section-titulo">Preferencias</h3>
