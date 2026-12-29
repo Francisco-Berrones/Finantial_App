@@ -114,9 +114,14 @@ async function arrancar() {
     Script.setWidget((await crear(config.widgetFamily || "medium")).w);
   } else {
     const listo = Keychain.contains(LLAVE) || (await pedirLlave());
-    let { w, r } = await crear("large");
-    if (listo && r.invalida && (await pedirLlave())) ({ w, r } = await crear("large"));
-    await w.presentLarge();
+    const alto = "extraLargePortrait";
+    let { w, r } = await crear(alto);
+    if (listo && r.invalida && (await pedirLlave())) ({ w, r } = await crear(alto));
+    try {
+      await w.presentExtraLargePortrait();
+    } catch (e) { // iPhone sin ese tamaño: se muestra el grande
+      await (await crear("large")).w.presentLarge();
+    }
   }
   Script.complete();
 }

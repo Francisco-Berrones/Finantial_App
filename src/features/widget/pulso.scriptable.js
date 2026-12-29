@@ -128,7 +128,7 @@ Object.assign(W, {
   dibujar(w, d, familia, viejo) {
     const x = prepararPulso(d);
     if (!x.s) { texto(w, "Pulso Semanal", 15, familia === "bloqueo" ? Color.white() : TINTA, "semi"); texto(w, "Falta el plan de esta semana", 13, familia === "bloqueo" ? Color.white() : GRIS).lineLimit = 2; return; }
-    ({ bloqueo: bloqueoPulso, small: chicoPulso, medium: medianoPulso, extraLarge: (a, b, c) => grandePulso(a, b, c, true) }[familia] || grandePulso)(w, x, viejo);
+    ({ bloqueo: bloqueoPulso, small: chicoPulso, medium: medianoPulso, extraLargePortrait: (a, b, c) => grandePulso(a, b, c, true) }[familia] || grandePulso)(w, x, viejo);
   },
 });
 await arrancar();

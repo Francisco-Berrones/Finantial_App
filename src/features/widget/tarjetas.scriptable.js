@@ -105,7 +105,7 @@ Object.assign(W, {
   titulo: "Mis Tarjetas", rpc: "resumen_tarjetas", lista: "tarjetas", copia: "mis-tarjetas.json",
   dibujar(w, d, familia, viejo) {
     const x = preparar(d);
-    ({ bloqueo, small: chico, medium: mediano, extraLarge: extra }[familia] || grande)(w, x, viejo);
+    ({ bloqueo, small: chico, medium: mediano, extraLargePortrait: extra }[familia] || grande)(w, x, viejo);
   },
 });
 await arrancar();

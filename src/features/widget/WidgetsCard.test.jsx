@@ -29,3 +29,7 @@ describe("WidgetsCard", () => {
     expect(writeText.mock.calls[1][0]).not.toContain("llave-secreta");
   });
 });
+
+it.each(["tarjetas", "pagos", "pulso"])("%s tiene diseño para el extragrande del iPhone", (widget) => {
+  expect(armarScript(widget, "", "", "")).toContain("extraLargePortrait: ");
+});

@@ -84,7 +84,7 @@ Object.assign(W, {
   titulo: "Mis Pagos", rpc: "proximos_pagos", lista: "pagos", copia: "mis-pagos.json",
   dibujar(w, d, familia, viejo) {
     const x = prepararPagos(d);
-    ({ bloqueo: bloqueoPagos, small: chicoPagos, medium: medianoPagos, extraLarge: (a, b, c) => grandePagos(a, b, c, 9) }[familia] || grandePagos)(w, x, viejo);
+    ({ bloqueo: bloqueoPagos, small: chicoPagos, medium: medianoPagos, extraLargePortrait: (a, b, c) => grandePagos(a, b, c, 9) }[familia] || grandePagos)(w, x, viejo);
   },
 });
 await arrancar();
