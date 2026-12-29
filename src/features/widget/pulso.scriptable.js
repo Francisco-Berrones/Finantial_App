@@ -125,12 +125,12 @@ function grandePulso(w, x, viejo, extra = false) {
     renglonPulso(w, extra, p.hecho ? "checkmark.circle.fill" : p.corte ? "scissors" : "banknote", fechaLarga(p.dia) + " · " + (p.corte ? "Corta " : "") + p.que + (p.est ? " (est.)" : ""),
       p.corte ? "Corte" : p.hecho ? "Pagado" : tarde ? "¿Pagado?" : centavos(p.monto), p.hecho ? VERDE : tarde || urge ? ROJO : p.corte ? GRIS : null);
   });
-  w.addSpacer();
-  if (!extra) return;
+  if (!extra) { w.addSpacer(); return; }
+  w.addSpacer(12);
+  const mal = luego.find((l) => l.queda < 0);
   texto(w, "Pagos por semana", 15, TINTA, "semi");
   w.addSpacer(4);
-  grafica(w, [s, ...luego].slice(0, 6), 302, 96);
-  const mal = luego.find((l) => l.queda < 0);
+  grafica(w, [s, ...luego].slice(0, 6), 302, mal || x.falta ? 96 : 112);
   if (!mal && !x.falta) return;
   w.addSpacer(6);
   const a = fila(w);
@@ -140,7 +140,7 @@ function grandePulso(w, x, viejo, extra = false) {
 }
 
 function renglonPulso(w, extra, simbolo, que, valor, color) {
-  w.addSpacer(extra ? 16 : 9);
+  w.addSpacer(extra ? null : 9); // en extragrande los renglones llenan el alto
   const f = fila(w);
   icono(f, simbolo, color || GRIS);
   f.addSpacer(8);
