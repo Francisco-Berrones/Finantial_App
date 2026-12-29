@@ -16,7 +16,7 @@ describe("InicioView", () => {
         onVerTarjeta={vi.fn()}
         onAbrirResumen={vi.fn()}
         onAbrirHistorial={vi.fn()}
-        onPagarTarjeta={vi.fn()}
+        onPagar={vi.fn()}
       />
     );
     expect(screen.getByText(/Todavía no tienes cuentas ni tarjetas/)).toBeInTheDocument();
@@ -36,7 +36,7 @@ describe("InicioView", () => {
         onVerTarjeta={vi.fn()}
         onAbrirResumen={vi.fn()}
         onAbrirHistorial={vi.fn()}
-        onPagarTarjeta={vi.fn()}
+        onPagar={vi.fn()}
       />
     );
     expect(screen.getByText("$5,000.00")).toBeInTheDocument();
@@ -53,7 +53,7 @@ describe("InicioView", () => {
         onVerTarjeta={vi.fn()}
         onAbrirResumen={vi.fn()}
         onAbrirHistorial={onAbrirHistorial}
-        onPagarTarjeta={vi.fn()}
+        onPagar={vi.fn()}
       />
     );
     fireEvent.click(screen.getByTestId("inicio-vertodo-button"));
@@ -72,9 +72,8 @@ describe("InicioView", () => {
       { tipo: "suscripcion", id: "s1", nombre: "Renta", monto: 2500, estado: "al_dia", fecha_referencia: "2027-01-01", dias: 3 },
       { tipo: "suscripcion", id: "s2", nombre: "Gimnasio", monto: 500, estado: "al_dia", fecha_referencia: "2027-01-04", dias: 6 },
     ];
-    const onPagarTarjeta = vi.fn();
-    const onPagarSuscripcion = vi.fn();
-    render(<InicioView {...base} tarjetas={tarjetas} recordatorios={recordatorios} onPagarTarjeta={onPagarTarjeta} onPagarSuscripcion={onPagarSuscripcion} />);
+    const onPagar = vi.fn();
+    render(<InicioView {...base} tarjetas={tarjetas} recordatorios={recordatorios} onPagar={onPagar} />);
 
     expect(screen.getByText("$7,087.00")).toBeInTheDocument();
     expect(screen.getByText("atrasado 3 días")).toBeInTheDocument();
@@ -82,9 +81,9 @@ describe("InicioView", () => {
     expect(screen.getByText(/Sigue: Gimnasio/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("inicio-pagar-t1"));
-    expect(onPagarTarjeta).toHaveBeenCalledWith("t1");
+    expect(onPagar).toHaveBeenCalledWith(expect.objectContaining({ tipo: "tarjeta", id: "t1" }));
     fireEvent.click(screen.getByTestId("inicio-pagar-s1"));
-    expect(onPagarSuscripcion).toHaveBeenCalledWith(recordatorios[1]);
+    expect(onPagar).toHaveBeenLastCalledWith(recordatorios[1]);
   });
 
   it("opens the estados de cuenta of a tarjeta, or of all of them", () => {
@@ -95,6 +94,21 @@ describe("InicioView", () => {
     expect(onAbrirEstados).toHaveBeenLastCalledWith("t1");
     fireEvent.click(screen.getByTestId("inicio-estados-button"));
     expect(onAbrirEstados).toHaveBeenLastCalledWith();
+  });
+
+  it("adds up every cuenta, and does not count a card payment as another expense", () => {
+    const hoy = new Date().toISOString();
+    const movimientos = [
+      { id: 1, tipo_accion: "ingreso_cuenta", target_id: "c1", target_nombre: "Nómina", monto: 3000, fecha: hoy, nota: "" },
+      { id: 2, tipo_accion: "gasto_credito", target_id: "t1", target_nombre: "Oro", monto: 1000, fecha: hoy, nota: "" },
+      { id: 3, tipo_accion: "pago_tarjeta", target_id: "t1", target_nombre: "Oro", monto: 1000, fecha: hoy, nota: "" },
+      { id: 4, tipo_accion: "gasto_debito", target_id: "c1", target_nombre: "Nómina", monto: 250, fecha: hoy, nota: "" },
+    ];
+    render(<InicioView {...base} movimientos={movimientos} cuentas={[...cuentas, { id: "c2", nombre: "Ahorro", saldo: 1500 }, { id: "c3", nombre: "Sobregirada", saldo: -200 }]} tarjetas={tarjetas} />);
+    expect(screen.getByText("$6,300.00")).toBeInTheDocument();
+    expect(screen.getByText("En 3 cuentas")).toBeInTheDocument();
+    expect(screen.getByTestId("inicio-ingresos-mes")).toHaveTextContent("$3,000.00");
+    expect(screen.getByTestId("inicio-gastos-mes")).toHaveTextContent("$1,250.00");
   });
 
   afterEach(() => {

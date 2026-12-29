@@ -87,6 +87,8 @@ export default function AjustesView({ session, tarjetas = [], onCambioTarjetas, 
         .ajustes-switch { flex-shrink: 0; width: 44px; height: 26px; border-radius: 9999px; background: var(--surface-hi); border: 1px solid var(--outline-variant); position: relative; cursor: pointer; padding: 0; transition: background 0.15s ease; }
         .ajustes-switch.on { background: var(--primary-container); border-color: var(--primary-container); }
         .ajustes-switch-knob { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 9999px; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,0.25); transition: transform 0.15s ease; }
+        .app-root[data-theme="dark"] .ajustes-switch:not(.on) { border-color: var(--outline); }
+        .app-root[data-theme="dark"] .ajustes-switch:not(.on) .ajustes-switch-knob { background: var(--outline); }
         .ajustes-switch.on .ajustes-switch-knob { transform: translateX(18px); background: var(--on-primary); }
 
         .ajustes-logout-row { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: none; border: none; border-top: 1px solid var(--outline-variant); cursor: pointer; text-align: left; font-family: Inter, sans-serif; }

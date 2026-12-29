@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Briefcase, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Briefcase, Trash2 } from "lucide-react";
 import { fmt, fmtHoraCorta } from "../../shared/format";
 import { ACCIONES } from "../../shared/constants";
 import { estiloCategoria } from "../../shared/categoriaIconos";
@@ -7,7 +7,8 @@ import { estiloCategoria } from "../../shared/categoriaIconos";
 export default function MovimientoCard({ movimiento, onDelete }) {
   const meta = ACCIONES[movimiento.tipo_accion];
   const esIngreso = movimiento.tipo_accion === "ingreso_cuenta";
-  const Icon = esIngreso ? Briefcase : estiloCategoria(movimiento.categoria).icon;
+  const esTransferencia = movimiento.tipo_accion === "transferencia";
+  const Icon = esTransferencia ? ArrowLeftRight : esIngreso ? Briefcase : estiloCategoria(movimiento.categoria).icon;
   const titulo = movimiento.nota?.trim() || meta.label;
 
   return (
@@ -37,11 +38,11 @@ export default function MovimientoCard({ movimiento, onDelete }) {
       </div>
       <div className="mov-card-body">
         <div className="mov-card-titulo">{titulo}</div>
-        <div className="mov-card-sub">{movimiento.target_nombre} · {fmtHoraCorta(movimiento.fecha)}</div>
+        <div className="mov-card-sub">{esTransferencia && `${movimiento.origen_cuenta_nombre} → `}{movimiento.target_nombre} · {fmtHoraCorta(movimiento.fecha)}</div>
       </div>
       <div className="mov-card-right">
-        <div className={`mov-card-monto ${esIngreso ? "ingreso" : "gasto"}`}>
-          {esIngreso ? "+" : "-"}{fmt(movimiento.monto)}
+        <div className={`mov-card-monto ${esTransferencia ? "" : esIngreso ? "ingreso" : "gasto"}`}>
+          {esTransferencia ? "" : esIngreso ? "+" : "-"}{fmt(movimiento.monto)}
         </div>
         {movimiento.categoria?.nombre && <div className="mov-card-categoria">{movimiento.categoria.nombre}</div>}
       </div>

@@ -3,6 +3,14 @@ export const fmt = (n) =>
     Number(n) || 0
   );
 
+// Monto abreviado para espacios chicos: $850, $4.3k, $12k.
+export const fmtCorto = (n) => {
+  const v = Math.round(Number(n) || 0);
+  if (Math.abs(v) < 1000) return `$${v}`;
+  const miles = v / 1000;
+  return `$${Math.abs(miles) < 10 ? Number(miles.toFixed(1)) : Math.round(miles)}k`;
+};
+
 export const fmtFecha = (iso) => {
   const d = new Date(iso);
   return d.toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" });

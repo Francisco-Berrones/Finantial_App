@@ -39,7 +39,7 @@ export default function NuevaCompraMsiModal({ categorias, crearCategoria, onGuar
         .app-root[data-theme="dark"] .nueva-msi-backdrop {
           --bg: #1B1F23; --surface: #262B30; --surface-low: #15181B; --surface-hi: #262B30; --chip-bg: #262B30;
           --on-surface: #E2E2E6; --on-surface-variant: #C4C6D0; --outline: #8D9199; --outline-variant: #43474E;
-          --primary: #DAE2FD; --on-primary: #131B2E; --primary-container: #2A3550;
+          --primary: #DAE2FD; --on-primary: #131B2E; --primary-container: #DAE2FD;
           --secondary-container: #3A4A63; --primary-fixed: #3A4A63;
         }
         .nueva-msi-sheet { width: 100%; max-width: 480px; max-height: 92vh; background: var(--bg); border-radius: 28px 28px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,0.2); display: flex; flex-direction: column; font-family: Inter, sans-serif; }
@@ -48,6 +48,7 @@ export default function NuevaCompraMsiModal({ categorias, crearCategoria, onGuar
         .nueva-msi-titulo { font-size: 18px; font-weight: 700; color: var(--on-surface); }
         .nueva-msi-close { width: 32px; height: 32px; border-radius: 9999px; background: var(--surface-hi); border: none; color: var(--on-surface-variant); display: flex; align-items: center; justify-content: center; cursor: pointer; }
         .nueva-msi-body { flex: 1; overflow-y: auto; padding: 0 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }
+        .nueva-msi-body > * { flex-shrink: 0; }
 
         .nueva-msi-field label { display: block; font-size: 12px; font-weight: 500; color: var(--on-surface-variant); margin: 0 0 6px 4px; }
         .nueva-msi-field input { width: 100%; box-sizing: border-box; height: 52px; background: var(--surface); border: none; border-radius: 14px; padding: 0 16px; font-family: Inter, sans-serif; font-size: 16px; font-weight: 600; color: var(--on-surface); outline: none; }

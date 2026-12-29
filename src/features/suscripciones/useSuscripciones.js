@@ -8,7 +8,7 @@ export function useSuscripciones() {
     const { data, error } = await supabase
       .from("suscripciones_estado")
       .select("*")
-      .order("dias_para_cobro");
+      .order("fecha_referencia");
     if (error) console.error(error);
     setSuscripciones(data || []);
   }, []);

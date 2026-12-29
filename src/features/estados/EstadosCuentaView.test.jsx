@@ -40,4 +40,44 @@ describe("EstadosCuentaView", () => {
     fireEvent.click(screen.getByTestId("estados-pasados-tab"));
     expect(screen.getByText(/lo que ya pagaste cada mes/)).toBeInTheDocument();
   });
+
+  it("muestra un solo mes a la vez y se cambia con las flechas o la tira", () => {
+    render(<Pantalla />);
+    expect(screen.getByTestId("estados-mes-2027-01")).toBeInTheDocument();
+    expect(screen.queryByTestId("estados-mes-2027-02")).not.toBeInTheDocument();
+    expect(screen.getByTestId("estados-mes-anterior")).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId("estados-mes-siguiente"));
+    expect(screen.getByTestId("estados-mes-2027-02")).toBeInTheDocument();
+    expect(screen.queryByTestId("estados-mes-2027-01")).not.toBeInTheDocument();
+    expect(screen.getByTestId("estados-total")).toHaveTextContent("$300.00");
+
+    // Último mes de la tira, sin nada comprometido.
+    fireEvent.click(screen.getByTestId("estados-barra-2027-06"));
+    expect(screen.getByTestId("estados-total")).toHaveTextContent("$0.00");
+    expect(screen.getByText(/nada comprometido/)).toBeInTheDocument();
+    expect(screen.getByTestId("estados-mes-siguiente")).toBeDisabled();
+  });
+
+  it("conserva el mes elegido al pasar de Todas a una tarjeta y de regreso", () => {
+    render(<Pantalla />);
+    fireEvent.click(screen.getByTestId("estados-barra-2027-03"));
+    fireEvent.click(screen.getByTestId("estados-chip-nu"));
+    expect(screen.getByTestId("estados-barra-2027-03")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("3 de 3")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("estados-chip-todas"));
+    expect(screen.getByTestId("estados-mes-2027-03")).toBeInTheDocument();
+  });
+
+  it("en Pasados empieza en el mes más reciente y no se salta los meses sin pagos", () => {
+    const pago = (id, fecha, monto) => ({ id, tipo_accion: "pago_tarjeta", target_id: "nu", target_nombre: "Nu", monto, fecha });
+    render(<Pantalla movimientos={[pago("p1", "2026-12-05T12:00:00", 500), pago("p2", "2026-10-05T12:00:00", 200)]} />);
+    fireEvent.click(screen.getByTestId("estados-pasados-tab"));
+    expect(screen.getByTestId("estados-pasado-2026-12")).toHaveTextContent("$500.00");
+    expect(screen.getByTestId("estados-mes-siguiente")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("estados-mes-anterior"));
+    expect(screen.getByText(/No registraste pagos/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("estados-mes-anterior"));
+    expect(screen.getByTestId("estados-pasado-2026-10")).toHaveTextContent("$200.00");
+  });
 });

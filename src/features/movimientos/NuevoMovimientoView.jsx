@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, ChevronDown, CreditCard, Wallet, Landmark, PlusCircle, Check, ChevronRight, Tag } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ChevronDown, CreditCard, Wallet, Landmark, PlusCircle, Check, ChevronRight, Tag } from "lucide-react";
 import { ACCIONES } from "../../shared/constants";
 import { fmt } from "../../shared/format";
 import { useMsiDetalle } from "../tarjetas/useMsiDetalle";
@@ -13,7 +13,7 @@ const TIPO_STYLES = {
   ingreso_cuenta: { icon: PlusCircle, color: "#1B5E20", corto: "Ingreso" },
 };
 
-export default function NuevoMovimientoView({ cuentas, tarjetas, categorias = [], crearCategoria, commitMovimiento, commitPagoTarjeta, presetTarjetaId, presetSuscripcion, commitPagoSuscripcion, onBack, onSaved }) {
+export default function NuevoMovimientoView({ cuentas, tarjetas, categorias = [], crearCategoria, commitMovimiento, commitPagoTarjeta, presetTarjetaId, presetSuscripcion, commitPagoSuscripcion, onTransferir, onBack, onSaved }) {
   const esPagoSuscripcion = !!presetSuscripcion;
   const [accion, setAccion] = useState(
     esPagoSuscripcion
@@ -139,6 +139,7 @@ export default function NuevoMovimientoView({ cuentas, tarjetas, categorias = []
 
         .nm-body { padding: 8px 16px 32px; max-width: 420px; margin: 0 auto; }
 
+        .nm-transferir { grid-column: 1 / -1; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--outline-variant); border-radius: 14px; background: none; color: var(--on-surface); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
         .nm-tipo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
         .nm-tipo-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; border-radius: 14px; background: var(--surface-low); border: 2px solid transparent; cursor: pointer; font-family: Inter, sans-serif; }
         .nm-tipo-btn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -187,11 +188,11 @@ export default function NuevoMovimientoView({ cuentas, tarjetas, categorias = []
         .nm-btn { font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; border: 1px solid var(--outline-variant); background: var(--surface); color: var(--on-surface); padding: 0 16px; border-radius: 10px; cursor: pointer; }
         .nm-btn.dark { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 
-        .nm-categoria-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; border: none; border-radius: 12px; padding: 12px 14px; background: var(--primary-container); color: var(--on-primary); cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+        .nm-categoria-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; border: none; border-radius: 12px; padding: 12px 14px; background: var(--primary-container); color: #FFFFFF; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
         .nm-categoria-btn-seleccion { display: flex; align-items: center; gap: 10px; }
         .nm-categoria-btn-icono { width: 32px; height: 32px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-        .nm-categoria-btn-icono-vacio { background: rgba(255,255,255,0.15); color: var(--on-primary); }
-        .nm-categoria-btn-chevron { color: var(--on-primary); opacity: 0.7; flex-shrink: 0; }
+        .nm-categoria-btn-icono-vacio { background: rgba(255,255,255,0.15); color: #FFFFFF; }
+        .nm-categoria-btn-chevron { color: #FFFFFF; opacity: 0.7; flex-shrink: 0; }
 
         .nm-submit { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: Inter, sans-serif; font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; padding: 16px 0; border-radius: 9999px; border: none; background: var(--primary); color: var(--on-primary); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,0.15); margin-top: 8px; }
         .nm-submit:active { transform: scale(0.98); }
@@ -214,8 +215,8 @@ export default function NuevoMovimientoView({ cuentas, tarjetas, categorias = []
           </div>
         ) : (
           <div className="nm-tipo-grid">
-            {Object.entries(ACCIONES).map(([tipo, meta]) => {
-              const style = TIPO_STYLES[tipo];
+            {Object.entries(TIPO_STYLES).map(([tipo, style]) => {
+              const meta = ACCIONES[tipo];
               const Icon = style.icon;
               const disabled = meta.targetTipo === "tarjeta" ? !hayTarjetas : !hayCuentas;
               return (
@@ -231,6 +232,11 @@ export default function NuevoMovimientoView({ cuentas, tarjetas, categorias = []
                 </button>
               );
             })}
+            {onTransferir && cuentas.length > 1 && (
+              <button type="button" className="nm-transferir" data-testid="nuevo-mov-transferir-button" onClick={onTransferir}>
+                <ArrowLeftRight size={18} /> Transferir entre mis cuentas
+              </button>
+            )}
           </div>
         )}
 

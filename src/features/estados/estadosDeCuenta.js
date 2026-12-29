@@ -29,6 +29,19 @@ export function etiquetaMes(clave, formato = "long") {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
+export function etiquetaConAnio(mes) {
+  const anio = mes.slice(0, 4);
+  return anio === String(new Date().getFullYear()) ? etiquetaMes(mes) : `${etiquetaMes(mes)} ${anio}`;
+}
+
+// Meses seguidos de `desde` a `hasta`, sin saltarse los que no tienen nada.
+export function rangoDeMeses(desde, hasta, minimo = 1) {
+  const [anio, mes] = desde.split("-").map(Number);
+  const [anioFin, mesFin] = hasta.split("-").map(Number);
+  const cuantos = Math.max(minimo, (anioFin - anio) * 12 + mesFin - mes + 1);
+  return Array.from({ length: cuantos }, (_, i) => claveMes(new Date(anio, mes - 1 + i, 1)));
+}
+
 // Último corte ya cerrado antes de `hoy`. El día del corte todavía cuenta como
 // periodo abierto: se cierra al terminar ese día.
 export function ultimoCorteCerrado(diaCorte, hoy) {
@@ -147,12 +160,14 @@ export function estadosDeTarjeta(tarjeta, comprasMsi, movimientos, ahora = new D
   return estados.map((e) => ({ ...e, mes: claveMes(e.limite) }));
 }
 
-// Como lo reparte el banco: lo que toca pagar ahora (con compras nuevas) y, aparte,
-// las mensualidades que se pagan después. Las dos cifras suman la deuda total.
-export function resumenDeTarjeta(tarjeta, comprasMsi, movimientos, ahora = new Date()) {
-  const despues = estadosDeTarjeta(tarjeta, comprasMsi, movimientos, ahora).slice(1);
-  const aMeses = centavos(despues.reduce((s, e) => s + e.totalMensualidades, 0));
-  return { saldoActual: centavos((Number(tarjeta.saldo_usado) || 0) - aMeses), aMeses };
+// Cada tarjeta con su próximo estado. Primero lo que ya toca pagar (corte
+// cerrado), por fecha límite; luego lo que va al corriente y al final las que no
+// tienen fechas configuradas.
+export function tarjetasPorUrgencia(tarjetas, comprasMsi = [], movimientos = []) {
+  const grupo = (e) => (!e ? 2 : e.tipo === "cerrado" ? 0 : 1);
+  return tarjetas
+    .map((tarjeta) => ({ tarjeta, estado: estadosDeTarjeta(tarjeta, comprasMsi, movimientos)[0] || null }))
+    .sort((a, b) => grupo(a.estado) - grupo(b.estado) || (a.estado && b.estado ? a.estado.limite - b.estado.limite : 0));
 }
 
 // Todas las tarjetas, agrupadas por el mes en que se pagan.

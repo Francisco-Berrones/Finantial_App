@@ -50,4 +50,18 @@ describe("NuevaCuentaView", () => {
     fireEvent.click(screen.getByTestId("nueva-cuenta-cancelar-button"));
     expect(onBack).toHaveBeenCalledTimes(2);
   });
+
+  it("creates a meta with its objetivo and fecha, and requires the objetivo", async () => {
+    const addCuenta = vi.fn().mockResolvedValue(true);
+    const onBack = vi.fn();
+    render(<NuevaCuentaView esMeta session={session} addCuenta={addCuenta} onChange={vi.fn().mockResolvedValue()} onBack={onBack} />);
+    expect(screen.queryByTestId("nueva-cuenta-proposito-viajes")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("nueva-cuenta-nombre-input"), { target: { value: "Japón" } });
+    expect(screen.getByTestId("nueva-cuenta-crear-button")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("nueva-meta-monto-input"), { target: { value: "40000" } });
+    fireEvent.change(screen.getByTestId("nueva-meta-fecha-input"), { target: { value: "2027-12-15" } });
+    fireEvent.click(screen.getByTestId("nueva-cuenta-crear-button"));
+    await waitFor(() => expect(onBack).toHaveBeenCalled());
+    expect(addCuenta).toHaveBeenCalledWith({ nombre: "Japón", saldo: "", proposito: null, metaMonto: "40000", metaFecha: "2027-12-15", userId: "user-1" });
+  });
 });

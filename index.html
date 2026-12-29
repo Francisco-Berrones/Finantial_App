@@ -9,7 +9,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Mi cartera" />
-    <meta name="theme-color" content="#DEDACA" />
+    <meta name="theme-color" content="#F7F9FB" />
+    <link rel="stylesheet" href="/src/fondo.css" />
+    <script>
+      // Antes de pintar, para que en modo oscuro no se vea un destello blanco. Ver src/shared/tema.js
+      if (localStorage.getItem("fintrack-modo-oscuro") === "1") {
+        document.documentElement.dataset.theme = "dark";
+        document.querySelector('meta[name="theme-color"]').content = "#101317";
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">

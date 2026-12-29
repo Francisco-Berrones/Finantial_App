@@ -8,16 +8,19 @@ const PROPOSITOS = [
   { value: "inversion", label: "Inversión" },
 ];
 
-export default function NuevaCuentaView({ session, addCuenta, onChange, onBack }) {
+export default function NuevaCuentaView({ esMeta = false, session, addCuenta, onChange, onBack }) {
   const [nombre, setNombre] = useState("");
   const [saldo, setSaldo] = useState("");
   const [proposito, setProposito] = useState(null);
+  const [metaMonto, setMetaMonto] = useState("");
+  const [metaFecha, setMetaFecha] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const incompleta = !nombre.trim() || (esMeta && !(parseFloat(metaMonto) > 0));
 
   const handleCrear = async () => {
-    if (!nombre.trim() || guardando) return;
+    if (incompleta || guardando) return;
     setGuardando(true);
-    const ok = await addCuenta({ nombre, saldo, proposito, userId: session.user.id });
+    const ok = await addCuenta({ nombre, saldo, proposito, ...(esMeta && { metaMonto, metaFecha }), userId: session.user.id });
     setGuardando(false);
     if (ok) {
       await onChange();
@@ -79,24 +82,40 @@ export default function NuevaCuentaView({ session, addCuenta, onChange, onBack }
         <button className="nueva-cuenta-back" data-testid="nueva-cuenta-back-button" onClick={onBack}>
           <ArrowLeft size={20} />
         </button>
-        <span className="nueva-cuenta-titulo">Apertura de Cuenta</span>
+        <span className="nueva-cuenta-titulo">{esMeta ? "Nueva meta" : "Nueva cuenta"}</span>
       </div>
 
       <div className="nueva-cuenta-body">
         <div className="nueva-cuenta-card">
           <div className="nueva-cuenta-field">
-            <label className="nueva-cuenta-label">Nombre de la Cuenta</label>
+            <label className="nueva-cuenta-label">{esMeta ? "¿Para qué estás ahorrando?" : "Nombre de la cuenta"}</label>
             <input
               className="nueva-cuenta-input"
-              placeholder="Ej. Ahorros para Viaje"
+              placeholder={esMeta ? "Ej. Viaje a Japón" : "Ej. Nómina"}
               data-testid="nueva-cuenta-nombre-input"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
             />
           </div>
 
+          {esMeta && (
+            <>
+              <div className="nueva-cuenta-field">
+                <label className="nueva-cuenta-label" htmlFor="nueva-meta-monto">¿Cuánto quieres juntar?</label>
+                <div className="nueva-cuenta-money-wrap">
+                  <span>$</span>
+                  <input id="nueva-meta-monto" className="nueva-cuenta-input" inputMode="decimal" placeholder="0.00" data-testid="nueva-meta-monto-input" value={metaMonto} onChange={(e) => setMetaMonto(e.target.value.replace(/[^0-9.]/g, ""))} />
+                </div>
+              </div>
+              <div className="nueva-cuenta-field">
+                <label className="nueva-cuenta-label" htmlFor="nueva-meta-fecha">¿Para cuándo? (opcional)</label>
+                <input id="nueva-meta-fecha" type="date" className="nueva-cuenta-input" data-testid="nueva-meta-fecha-input" value={metaFecha} onChange={(e) => setMetaFecha(e.target.value)} />
+              </div>
+            </>
+          )}
+
           <div className="nueva-cuenta-field">
-            <label className="nueva-cuenta-label">Monto Inicial</label>
+            <label className="nueva-cuenta-label">{esMeta ? "¿Cuánto llevas? (opcional)" : "Saldo actual"}</label>
             <div className="nueva-cuenta-money-wrap">
               <span>$</span>
               <input
@@ -108,10 +127,10 @@ export default function NuevaCuentaView({ session, addCuenta, onChange, onBack }
                 onChange={(e) => setSaldo(e.target.value.replace(/[^0-9.]/g, ""))}
               />
             </div>
-            <p className="nueva-cuenta-hint">El monto se registrará como saldo inicial de la cuenta.</p>
+            <p className="nueva-cuenta-hint">{esMeta ? "Se crea como una cuenta aparte y cuenta en tu saldo total. Si ese dinero ya está en otra cuenta, déjalo vacío y pásalo después con 'Agregar dinero'." : "El monto se registrará como saldo inicial de la cuenta."}</p>
           </div>
 
-          <div className="nueva-cuenta-field">
+          {!esMeta && <div className="nueva-cuenta-field">
             <label className="nueva-cuenta-label">Propósito del ahorro (opcional)</label>
             <div className="nueva-cuenta-chips">
               {PROPOSITOS.map((p) => (
@@ -126,7 +145,7 @@ export default function NuevaCuentaView({ session, addCuenta, onChange, onBack }
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
 
         <div className="nueva-cuenta-acciones">
@@ -134,9 +153,9 @@ export default function NuevaCuentaView({ session, addCuenta, onChange, onBack }
             className="nueva-cuenta-btn crear"
             data-testid="nueva-cuenta-crear-button"
             onClick={handleCrear}
-            disabled={!nombre.trim() || guardando}
+            disabled={incompleta || guardando}
           >
-            {guardando ? "Creando..." : (<><PlusCircle size={18} /> Crear Cuenta</>)}
+            {guardando ? "Creando..." : (<><PlusCircle size={18} /> {esMeta ? "Crear meta" : "Crear cuenta"}</>)}
           </button>
           <button className="nueva-cuenta-btn cancelar" data-testid="nueva-cuenta-cancelar-button" onClick={onBack}>
             Cancelar

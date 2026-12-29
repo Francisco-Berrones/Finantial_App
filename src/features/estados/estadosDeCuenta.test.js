@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { estadosDeTarjeta, etiquetaTarjeta, resumenDeTarjeta, pagosPorMes, proximosPorMes } from "./estadosDeCuenta";
+import { estadosDeTarjeta, etiquetaTarjeta, pagosPorMes, proximosPorMes } from "./estadosDeCuenta";
 
 const hoy = new Date(2026, 11, 29, 10);
 const nu = { id: "nu", nombre: "Nu", saldo_usado: 1800, saldo_a_pagar: 0, dia_corte: 15, dia_pago: 25, fecha_limite_pago: "2026-12-25" };
@@ -70,13 +70,6 @@ describe("estadosDeTarjeta", () => {
 
   it("no inventa estados sin fechas de corte y pago", () => {
     expect(estadosDeTarjeta({ id: "x", saldo_usado: 100 }, [], [], hoy)).toEqual([]);
-  });
-});
-
-describe("resumenDeTarjeta", () => {
-  it("separa lo que toca ahora de las mensualidades posteriores", () => {
-    expect(resumenDeTarjeta(nu, msi, [], hoy)).toEqual({ saldoActual: 700, aMeses: 1100 });
-    expect(resumenDeTarjeta(revolut, msi, [], hoy)).toEqual({ saldoActual: 600, aMeses: 200 });
   });
 });
 
