@@ -12,7 +12,9 @@ function real(p, d) {
   let monto = Number(p.monto);
   if (hecho) monto = abonos || monto;
   else if (falta !== null && falta >= -12) monto = v.est ? Math.max(monto, abonos + Number(v.monto)) : abonos + Number(v.monto);
-  return { que: p.que, dia: aDia(p.dia), monto, hecho, est: !hecho && (falta !== null && falta >= -12 ? v.est : p.est), apartado: p.apartado };
+  // Se paga el día del plan, o antes si la fecha límite de la app es anterior.
+  const cerca = falta !== null && Math.abs(falta) <= 12;
+  return { que: p.que, dia: cerca ? Math.min(aDia(p.dia), aDia(v.fecha)) : aDia(p.dia), monto, hecho, est: !hecho && (falta !== null && falta >= -12 ? v.est : p.est), apartado: p.apartado };
 }
 
 function prepararPulso(d) {
