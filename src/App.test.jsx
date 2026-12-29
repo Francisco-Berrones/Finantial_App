@@ -6,7 +6,7 @@ import App from "./App";
 vi.mock("./shared/lib/supabaseClient", () => {
   const consulta = () => {
     const q = { then: (r) => Promise.resolve({ data: [], error: null }).then(r) };
-    for (const m of ["select", "order", "eq", "gt"]) q[m] = () => q;
+    for (const m of ["select", "order", "eq", "gt", "maybeSingle"]) q[m] = () => q;
     return q;
   };
   return { supabase: { from: consulta, auth: { getSession: vi.fn(), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) } } };

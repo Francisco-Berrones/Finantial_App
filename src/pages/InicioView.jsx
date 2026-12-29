@@ -5,6 +5,7 @@ import { iconoPorCategoria } from "../shared/categoriaIconos";
 import { conNombreDeTarjeta } from "../features/recordatorios/pagos";
 import PagosSemanaCard from "../features/recordatorios/PagosSemanaCard";
 import TarjetasCarrusel from "../features/tarjetas/TarjetasCarrusel";
+import PorConfirmarCard from "../features/notificaciones/PorConfirmarCard";
 import MovimientoCard from "../features/movimientos/MovimientoCard";
 
 function claveMes(fecha) {
@@ -60,7 +61,7 @@ function calcularMayorCategoria(movimientos) {
   return { nombre, total, cambioPct, ultimosMeses, maxUltimosMeses };
 }
 
-export default function InicioView({ cuentas, tarjetas, movimientos, recordatorios = [], comprasMsi = [], onNavigateCuentas, onAbrirEstados, onAgregarRecordatorio, onAbrirResumen, onAbrirHistorial, onPagar }) {
+export default function InicioView({ cuentas, tarjetas, movimientos, recordatorios = [], comprasMsi = [], porConfirmar = [], onConfirmarCompra, onDescartarCompra, onNavigateCuentas, onAbrirEstados, onAgregarRecordatorio, onAbrirResumen, onAbrirHistorial, onPagar }) {
   // El dinero que hay hoy en las cuentas; no incluye crédito ni resta deudas.
   const saldoTotal = cuentas.reduce((s, c) => s + (Number(c.saldo) || 0), 0);
   const hayCuentas = cuentas.length > 0;
@@ -155,6 +156,8 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
               <span className="inicio-flujo-monto mono">{fmt(totalGastosMes)}</span>
             </div>
           </div>
+
+          <PorConfirmarCard compras={porConfirmar} tarjetas={tarjetas} onConfirmar={onConfirmarCompra} onDescartar={onDescartarCompra} />
 
           <PagosSemanaCard
             recordatorios={conNombreDeTarjeta(recordatorios, tarjetas)}

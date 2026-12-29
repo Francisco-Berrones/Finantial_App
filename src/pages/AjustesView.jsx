@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { ChevronLeft, User, ShieldCheck, Moon, LogOut } from "lucide-react";
+import RegistroAutomaticoCard from "../features/notificaciones/RegistroAutomaticoCard";
 import { supabase } from "../shared/lib/supabaseClient";
 
-export default function AjustesView({ session, oscuro, onToggleOscuro, onBack }) {
+export default function AjustesView({ session, tarjetas = [], onCambioTarjetas, oscuro, onToggleOscuro, onBack }) {
   const user = session?.user;
   const nombreInicial = user?.user_metadata?.full_name || "";
 
@@ -165,6 +166,8 @@ export default function AjustesView({ session, oscuro, onToggleOscuro, onBack })
             {resetMsg && <p className="ajustes-msg" data-testid="ajustes-reset-msg">{resetMsg}</p>}
           </div>
         </section>
+
+        <RegistroAutomaticoCard tarjetas={tarjetas} onCambio={onCambioTarjetas} />
 
         <section className="ajustes-section">
           <h3 className="ajustes-section-titulo">Preferencias</h3>
