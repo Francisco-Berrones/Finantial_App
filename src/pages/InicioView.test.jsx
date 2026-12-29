@@ -60,68 +60,41 @@ describe("InicioView", () => {
     expect(onAbrirHistorial).toHaveBeenCalled();
   });
 
-  it("shows the destacado recordatorio (al_dia) and calls onPagarTarjeta when it's a tarjeta", () => {
+  const base = {
+    cuentas, movimientos: [], onNavigateCuentas: vi.fn(), onAbrirResumen: vi.fn(), onAbrirHistorial: vi.fn(),
+  };
+
+  it("shows only what is due this week plus what is overdue, and pays each one", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 29, 10)); // martes; la semana termina el domingo 3 de enero
     const recordatorios = [
-      { tipo: "tarjeta", id: "t1", nombre: "Oro", monto: 4587, estado: "al_dia", fecha_referencia: "2026-07-20", dias: 5 },
+      { tipo: "tarjeta", id: "t1", nombre: "Oro", monto: 4587, estado: "atrasado", fecha_referencia: "2026-12-26", dias: 3 },
+      { tipo: "suscripcion", id: "s1", nombre: "Renta", monto: 2500, estado: "al_dia", fecha_referencia: "2027-01-01", dias: 3 },
+      { tipo: "suscripcion", id: "s2", nombre: "Gimnasio", monto: 500, estado: "al_dia", fecha_referencia: "2027-01-04", dias: 6 },
     ];
     const onPagarTarjeta = vi.fn();
-    const onVerTarjeta = vi.fn();
+    const onPagarSuscripcion = vi.fn();
+    render(<InicioView {...base} tarjetas={tarjetas} recordatorios={recordatorios} onPagarTarjeta={onPagarTarjeta} onPagarSuscripcion={onPagarSuscripcion} />);
 
-    render(
-      <InicioView
-        cuentas={cuentas}
-        tarjetas={tarjetas}
-        movimientos={[]}
-        recordatorios={recordatorios}
-        onNavigateCuentas={vi.fn()}
-        onVerTarjeta={onVerTarjeta}
-        onAbrirResumen={vi.fn()}
-        onAbrirHistorial={vi.fn()}
-        onPagarTarjeta={onPagarTarjeta}
-        onPagarSuscripcion={vi.fn()}
-      />
-    );
+    expect(screen.getByText("$7,087.00")).toBeInTheDocument();
+    expect(screen.getByText("atrasado 3 días")).toBeInTheDocument();
+    expect(screen.queryByTestId("inicio-pago-s2")).not.toBeInTheDocument();
+    expect(screen.getByText(/Sigue: Gimnasio/)).toBeInTheDocument();
 
-    const card = screen.getByTestId("inicio-recordatorio-card");
-    expect(card).toBeInTheDocument();
-    expect(card).not.toHaveClass("atrasado");
-    expect(screen.getByText(/Oro · en 5 días/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("inicio-recordatorio-ver"));
-    expect(onVerTarjeta).toHaveBeenCalledWith("t1");
-
-    fireEvent.click(screen.getByTestId("inicio-pagar-ahora-button"));
+    fireEvent.click(screen.getByTestId("inicio-pagar-t1"));
     expect(onPagarTarjeta).toHaveBeenCalledWith("t1");
+    fireEvent.click(screen.getByTestId("inicio-pagar-s1"));
+    expect(onPagarSuscripcion).toHaveBeenCalledWith(recordatorios[1]);
   });
 
-  it("shows the atrasado tone (no negative number) and calls onPagarSuscripcion for a suscripción", () => {
-    const recordatorios = [
-      { tipo: "suscripcion", id: "s1", nombre: "Netflix", monto: 249, estado: "atrasado", fecha_referencia: "2026-06-30", dias: 3 },
-    ];
-    const onPagarSuscripcion = vi.fn();
-
-    render(
-      <InicioView
-        cuentas={cuentas}
-        tarjetas={tarjetas}
-        movimientos={[]}
-        recordatorios={recordatorios}
-        onNavigateCuentas={vi.fn()}
-        onVerTarjeta={vi.fn()}
-        onAbrirResumen={vi.fn()}
-        onAbrirHistorial={vi.fn()}
-        onPagarTarjeta={vi.fn()}
-        onPagarSuscripcion={onPagarSuscripcion}
-      />
-    );
-
-    const card = screen.getByTestId("inicio-recordatorio-card");
-    expect(card).toHaveClass("atrasado");
-    expect(screen.getByText(/Netflix · atrasado 3 días/)).toBeInTheDocument();
-    expect(card.textContent).not.toContain("-3");
-
-    fireEvent.click(screen.getByTestId("inicio-pagar-ahora-button"));
-    expect(onPagarSuscripcion).toHaveBeenCalledWith(recordatorios[0]);
+  it("opens the estados de cuenta of a tarjeta, or of all of them", () => {
+    const onAbrirEstados = vi.fn();
+    render(<InicioView {...base} tarjetas={tarjetas} onAbrirEstados={onAbrirEstados} />);
+    expect(screen.getByText("No tienes pagos esta semana.")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("inicio-tarjeta-t1"));
+    expect(onAbrirEstados).toHaveBeenLastCalledWith("t1");
+    fireEvent.click(screen.getByTestId("inicio-estados-button"));
+    expect(onAbrirEstados).toHaveBeenLastCalledWith();
   });
 
   afterEach(() => {

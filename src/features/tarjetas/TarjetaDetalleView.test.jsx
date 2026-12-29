@@ -33,7 +33,7 @@ describe("TarjetaDetalleView", () => {
     expect(screen.getByText(/corte del 25/)).toBeInTheDocument();
     expect(screen.getByText(/fecha límite: 15 ago\.?\s*2026/)).toBeInTheDocument();
     expect(screen.getByTestId("tarjeta-detalle-saldo-actual")).toHaveTextContent("$5,800.00");
-    expect(screen.getByText(/Incluye \$1,213.00 de compras después del corte/)).toBeInTheDocument();
+    expect(screen.getByText(/Incluye \$1,213.00 que todavía no toca pagar/)).toBeInTheDocument();
   });
 
   it("shows an explicit 'aún no se registra un corte' message instead of $0 when saldo_a_pagar is null", () => {
@@ -43,6 +43,7 @@ describe("TarjetaDetalleView", () => {
       nombre: "Oro",
       dia_corte: 25,
       dia_pago: 15,
+      linea_total: 10000,
       saldo_usado: 1200,
       saldo_a_pagar: null,
       fecha_limite_pago: null,

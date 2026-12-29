@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Home, Clock, Landmark, LogOut, Bot, Settings } from "lucide-react";
+import { Plus, Home, Clock, Landmark, ReceiptText, Settings } from "lucide-react";
 import { supabase } from "./shared/lib/supabaseClient";
 import { useCuentas } from "./features/cuentas/useCuentas";
 import { useTarjetas } from "./features/tarjetas/useTarjetas";
@@ -17,7 +17,8 @@ import SuscripcionesPendientesModal from "./features/suscripciones/Suscripciones
 import RecordatoriosView from "./features/recordatorios/RecordatoriosView";
 import NuevoMovimientoView from "./features/movimientos/NuevoMovimientoView";
 import TarjetaDetalleView from "./features/tarjetas/TarjetaDetalleView";
-import AsesorChatView from "./features/asesor/AsesorChatView";
+import EstadosCuentaView from "./features/estados/EstadosCuentaView";
+import { useComprasMsi } from "./features/estados/useComprasMsi";
 import ResumenCategoriasView from "./features/resumen/ResumenCategoriasView";
 import AjustesView from "./pages/AjustesView";
 
@@ -29,7 +30,11 @@ export default function MainApp({ session }) {
   const { suscripciones, fetchSuscripciones, addSuscripcion, deleteSuscripcion, confirmarCobro } = useSuscripciones();
   const { recordatorios, fetchRecordatorios } = useRecordatorios();
 
+  const { comprasMsi, fetchComprasMsi } = useComprasMsi();
+
   const [view, setView] = useState("inicio");
+  const [seleccionEstado, setSeleccionEstado] = useState(null);
+  const [viewAntesSuscripciones, setViewAntesSuscripciones] = useState("cuentas");
   const [cargando, setCargando] = useState(true);
   const [detalleTarjetaId, setDetalleTarjetaId] = useState(null);
   const [viewAntesDetalle, setViewAntesDetalle] = useState("inicio");
@@ -47,9 +52,9 @@ export default function MainApp({ session }) {
   const pendientesSuscripciones = suscripciones.filter((s) => s.pendiente_confirmar);
 
   const fetchAll = useCallback(async () => {
-    await Promise.all([fetchCuentas(), fetchTarjetas(), fetchMovimientos(), fetchCategorias(), fetchSuscripciones(), fetchRecordatorios()]);
+    await Promise.all([fetchCuentas(), fetchTarjetas(), fetchMovimientos(), fetchCategorias(), fetchSuscripciones(), fetchRecordatorios(), fetchComprasMsi()]);
     setCargando(false);
-  }, [fetchCuentas, fetchTarjetas, fetchMovimientos, fetchCategorias, fetchSuscripciones, fetchRecordatorios]);
+  }, [fetchCuentas, fetchTarjetas, fetchMovimientos, fetchCategorias, fetchSuscripciones, fetchRecordatorios, fetchComprasMsi]);
 
   const crearCategoria = async (nombre, { icono, color } = {}) => {
     const creada = await addCategoria({ nombre, userId: session.user.id, icono, color });
@@ -68,6 +73,16 @@ export default function MainApp({ session }) {
     setViewAntesDetalle(view);
     setDetalleTarjetaId(id);
     setView("tarjetaDetalle");
+  };
+
+  const abrirEstados = (tarjetaId) => {
+    setSeleccionEstado(tarjetaId ? { tarjetaId } : null);
+    setView("estados");
+  };
+
+  const abrirSuscripciones = () => {
+    setViewAntesSuscripciones(view);
+    setView("suscripciones");
   };
 
   const abrirPagoTarjeta = (tarjetaId) => {
@@ -271,9 +286,18 @@ export default function MainApp({ session }) {
           }}
         />
         </motion.div>
-      ) : view === "asesor" ? (
-        <motion.div key="asesor" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
-        <AsesorChatView session={session} onBack={() => setView("inicio")} />
+      ) : view === "estados" ? (
+        <motion.div key="estados" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
+        <EstadosCuentaView
+          tarjetas={tarjetas}
+          comprasMsi={comprasMsi}
+          movimientos={movimientos}
+          seleccion={seleccionEstado}
+          onSeleccion={setSeleccionEstado}
+          onPagar={abrirPagoTarjeta}
+          onVerTarjeta={abrirDetalleTarjeta}
+          onBack={() => setView("inicio")}
+        />
         </motion.div>
       ) : view === "resumen" ? (
         <motion.div key="resumen" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
@@ -304,7 +328,7 @@ export default function MainApp({ session }) {
           deleteSuscripcion={deleteSuscripcion}
           onChange={fetchAll}
           onPagar={abrirPagoSuscripcion}
-          onBack={() => setView("cuentas")}
+          onBack={() => setView(viewAntesSuscripciones)}
         />
         </motion.div>
       ) : view === "recordatorios" ? (
@@ -361,7 +385,9 @@ export default function MainApp({ session }) {
                     movimientos={movimientos}
                     recordatorios={recordatorios}
                     onNavigateCuentas={() => setView("cuentas")}
-                    onVerTarjeta={abrirDetalleTarjeta}
+                    comprasMsi={comprasMsi}
+                    onAbrirEstados={abrirEstados}
+                    onAgregarRecordatorio={abrirSuscripciones}
                     onAbrirResumen={() => setView("resumen")}
                     onAbrirHistorial={() => setView("historial")}
                     onPagarTarjeta={abrirPagoTarjeta}
@@ -397,7 +423,7 @@ export default function MainApp({ session }) {
                     onVerTarjeta={abrirDetalleTarjeta}
                     onPagarTarjeta={abrirPagoTarjeta}
                     suscripciones={suscripciones}
-                    onAbrirSuscripciones={() => setView("suscripciones")}
+                    onAbrirSuscripciones={abrirSuscripciones}
                     recordatorios={recordatorios}
                     onAbrirRecordatorios={() => setView("recordatorios")}
                     onAbrirNuevaCuenta={() => setView("nuevaCuenta")}
@@ -423,8 +449,8 @@ export default function MainApp({ session }) {
             <button className={`tab-btn ${view === "cuentas" ? "active" : ""}`} data-testid="tabbar-cuentas-button" onClick={() => setView("cuentas")}>
               <Landmark size={19} /> Cuentas
             </button>
-            <button className={`tab-btn ${view === "asesor" ? "active" : ""}`} data-testid="tabbar-asesor-button" onClick={() => setView("asesor")}>
-              <Bot size={19} /> Asesor
+            <button className={`tab-btn ${view === "estados" ? "active" : ""}`} data-testid="tabbar-estados-button" onClick={() => abrirEstados()}>
+              <ReceiptText size={19} /> Estados
             </button>
           </div>
         </motion.div>

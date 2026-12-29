@@ -8,7 +8,7 @@ vi.mock("../tarjetas/useMsiDetalle", () => ({
 }));
 
 describe("NuevoMovimientoView", () => {
-  const cuentas = [{ id: 1, nombre: "Cuenta personal" }];
+  const cuentas = [{ id: 1, nombre: "Cuenta personal", saldo: 5000 }];
   const tarjetas = [{ id: 2, nombre: "Oro", banco: "Banorte" }];
 
   beforeEach(() => {

@@ -1,7 +1,8 @@
-import { CreditCard, Repeat, TrendingDown, TrendingUp } from "lucide-react";
-import { fmt } from "../shared/format";
-import { textoRecordatorio } from "../shared/dateUtils";
+import { TrendingDown, TrendingUp } from "lucide-react";
+import { fmt, fmtDiaCorto } from "../shared/format";
 import { iconoPorCategoria } from "../shared/categoriaIconos";
+import { estadosDeTarjeta, etiquetaTarjeta } from "../features/estados/estadosDeCuenta";
+import PagosSemanaCard from "../features/recordatorios/PagosSemanaCard";
 import MovimientoCard from "../features/movimientos/MovimientoCard";
 
 const TIPOS_GASTO = ["gasto_credito", "gasto_debito", "pago_tarjeta"];
@@ -59,7 +60,7 @@ function calcularMayorCategoria(movimientos) {
   return { nombre, total, cambioPct, ultimosMeses, maxUltimosMeses };
 }
 
-export default function InicioView({ cuentas, tarjetas, movimientos, recordatorios = [], onNavigateCuentas, onVerTarjeta, onAbrirResumen, onAbrirHistorial, onPagarTarjeta, onPagarSuscripcion }) {
+export default function InicioView({ cuentas, tarjetas, movimientos, recordatorios = [], comprasMsi = [], onNavigateCuentas, onAbrirEstados, onAgregarRecordatorio, onAbrirResumen, onAbrirHistorial, onPagarTarjeta, onPagarSuscripcion }) {
   const totalAhorro = cuentas.reduce((s, c) => s + Math.max(0, Number(c.saldo) || 0), 0);
   const hayCuentas = cuentas.length > 0;
   const hayTarjetas = tarjetas.length > 0;
@@ -75,7 +76,8 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
   const totalGastosMes = movimientosMes.filter((m) => TIPOS_GASTO.includes(m.tipo_accion)).reduce((s, m) => s + Number(m.monto), 0);
   const maxFlujoMes = Math.max(totalIngresosMes, totalGastosMes, 1);
 
-  const destacado = recordatorios[0] || null;
+  // Próximo pago de cada tarjeta: el corte sin pagar o, si ya se pagó, el periodo abierto.
+  const proximoPago = (t) => estadosDeTarjeta(t, comprasMsi, movimientos)[0] || null;
 
   return (
     <div className="inicio-nuevo-root">
@@ -129,13 +131,11 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
         .inicio-balance-barra { height: 100%; border-radius: 9999px; background: var(--primary); }
         .inicio-balance-barra.gastos { background: var(--outline); }
 
-        .inicio-recordatorio-card { background: var(--primary-container); color: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 6px 16px rgba(19,27,46,0.25); }
-        .inicio-recordatorio-card.atrasado { background: var(--credito, #A8412B); box-shadow: 0 6px 16px rgba(168,65,43,0.3); }
-        .inicio-recordatorio-eyebrow { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255,255,255,0.7); margin-bottom: 12px; }
-        .inicio-recordatorio-titulo { font-size: 16px; font-weight: 600; color: #fff; margin: 0 0 4px; }
-        .inicio-recordatorio-monto { font-size: 28px; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
-        .inicio-recordatorio-btn { margin-top: 16px; width: 100%; padding: 12px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; color: #fff; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .inicio-recordatorio-btn:active { background: rgba(255,255,255,0.2); }
+        .inicio-estados-link { min-height: 44px; }
+        .inicio-tarjetas { padding: 6px 16px; }
+        .inicio-tarjeta-fila { width: 100%; min-height: 56px; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: none; border: none; padding: 8px 0; color: var(--on-surface); font-family: Inter, sans-serif; font-size: 15px; text-align: left; cursor: pointer; }
+        .inicio-tarjeta-fila > span:last-child { text-align: right; }
+        .inicio-tarjeta-fila small { display: block; font-size: 13px; color: var(--on-surface-variant); }
 
         .inicio-empty { color: var(--on-surface-variant); font-size: 14px; text-align: center; padding: 20px; border: 1.5px dashed var(--outline-variant); border-radius: 12px; margin-bottom: 20px; }
         .inicio-empty button { margin-top: 12px; background: var(--primary); color: var(--on-primary); border: none; border-radius: 10px; padding: 10px 18px; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -153,6 +153,41 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
         </div>
       ) : (
         <>
+          <PagosSemanaCard
+            recordatorios={recordatorios.map((r) => {
+              const tarjeta = r.tipo === "tarjeta" && tarjetas.find((t) => t.id === r.id);
+              return tarjeta ? { ...r, nombre: etiquetaTarjeta(tarjeta, tarjetas) } : r;
+            })}
+            onAgregar={onAgregarRecordatorio}
+            onPagar={(r) => (r.tipo === "tarjeta" ? onPagarTarjeta(r.id) : onPagarSuscripcion(r))}
+          />
+
+          {hayTarjetas && (
+            <section>
+              <div className="inicio-section-head">
+                <h2 className="inicio-section-titulo">Tarjetas</h2>
+                <button className="inicio-section-link inicio-estados-link" data-testid="inicio-estados-button" onClick={() => onAbrirEstados()}>Estados de cuenta</button>
+              </div>
+              <div className="inicio-card inicio-tarjetas">
+                {tarjetas.map((t) => {
+                  const e = proximoPago(t);
+                  return (
+                    <button className="inicio-tarjeta-fila" key={t.id} data-testid={`inicio-tarjeta-${t.id}`} onClick={() => onAbrirEstados(t.id)}>
+                      <span>
+                        {etiquetaTarjeta(t, tarjetas)}
+                        <small>{e ? `${e.tipo === "cerrado" ? "Cerró" : "Corta"} el ${fmtDiaCorto(e.corte)}` : "Faltan fechas de corte y pago"}</small>
+                      </span>
+                      <span>
+                        <strong className="mono">{fmt(e ? e.total : t.saldo_usado)}</strong>
+                        <small>{e ? `Paga ${fmtDiaCorto(e.limite)}` : "Saldo actual"}</small>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {mayorCategoria && (
             <section>
               <div className="inicio-section-head">
@@ -219,36 +254,6 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
             </div>
           </section>
 
-          {destacado && (
-            <div
-              className={`inicio-recordatorio-card ${destacado.estado === "atrasado" ? "atrasado" : ""}`}
-              data-testid="inicio-recordatorio-card"
-            >
-              <div className="inicio-recordatorio-eyebrow">
-                {destacado.tipo === "tarjeta" ? <CreditCard size={16} /> : <Repeat size={16} />}
-                {destacado.estado === "atrasado" ? "Recordatorio atrasado" : "Próximo recordatorio"}
-              </div>
-              <div
-                onClick={destacado.tipo === "tarjeta" ? () => onVerTarjeta(destacado.id) : undefined}
-                style={destacado.tipo === "tarjeta" ? { cursor: "pointer" } : undefined}
-                data-testid="inicio-recordatorio-ver"
-              >
-                <h3 className="inicio-recordatorio-titulo">
-                  {destacado.nombre} · {textoRecordatorio(destacado.estado, destacado.dias)}
-                </h3>
-                <p className="inicio-recordatorio-monto mono">{fmt(destacado.monto)}</p>
-              </div>
-              <button
-                className="inicio-recordatorio-btn"
-                data-testid="inicio-pagar-ahora-button"
-                onClick={() =>
-                  destacado.tipo === "tarjeta" ? onPagarTarjeta(destacado.id) : onPagarSuscripcion(destacado)
-                }
-              >
-                Pagar
-              </button>
-            </div>
-          )}
         </>
       )}
 

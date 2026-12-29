@@ -227,7 +227,7 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
             <p className="tarjeta-det-saldo-valor mono" data-testid="tarjeta-detalle-saldo-actual">{fmt(tarjeta.saldo_usado)}</p>
             <p className="tarjeta-det-saldo-nota">
               {tarjeta.saldo_a_pagar != null
-                ? `Incluye ${fmt(tarjeta.saldo_proximo_corte)} de compras después del corte, que se pagan el siguiente ciclo.`
+                ? `Incluye ${fmt(tarjeta.saldo_proximo_corte)} que todavía no toca pagar: compras nuevas y mensualidades futuras.`
                 : "Se actualiza en tiempo real con cada movimiento."}
             </p>
           </div>
