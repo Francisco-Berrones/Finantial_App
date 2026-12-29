@@ -10,7 +10,7 @@ import WidgetsCard, { armarScript } from "./WidgetsCard";
 describe("WidgetsCard", () => {
   beforeEach(() => { rpc.mockReset(); writeText.mockReset().mockResolvedValue(); Object.assign(navigator, { clipboard: { writeText } }); });
 
-  it.each([["tarjetas", "resumen_tarjetas"], ["pagos", "proximos_pagos"]])("arma el script de %s sin dejar marcadores", (widget, rpcUsada) => {
+  it.each([["tarjetas", "resumen_tarjetas"], ["pagos", "proximos_pagos"], ["pulso", "pulso_semanal"]])("arma el script de %s sin dejar marcadores", (widget, rpcUsada) => {
     const s = armarScript(widget, "https://x.supabase.co", "publica", "https://app");
     expect(s).toContain('BASE = "https://x.supabase.co"');
     expect(s).toContain(`rpc: "${rpcUsada}"`);

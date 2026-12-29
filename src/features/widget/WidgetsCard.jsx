@@ -5,9 +5,10 @@ import { fmtDiaCorto, fmtHoraCorta } from "../../shared/format";
 import comun from "./comun.scriptable.js?raw";
 import tarjetas from "./tarjetas.scriptable.js?raw";
 import pagos from "./pagos.scriptable.js?raw";
+import pulso from "./pulso.scriptable.js?raw";
 
 export const armarScript = (widget, url, apikey, app) =>
-  comun.replace("__URL__", () => url).replace("__APIKEY__", () => apikey).replace("__APP__", () => app) + "\n" + { tarjetas, pagos }[widget];
+  comun.replace("__URL__", () => url).replace("__APIKEY__", () => apikey).replace("__APP__", () => app) + "\n" + { tarjetas, pagos, pulso }[widget];
 
 function BotonCopiar({ texto, children, testId }) {
   const [estado, setEstado] = useState("");
@@ -62,7 +63,7 @@ export default function WidgetsCard() {
         <div className="ajustes-row">
           <div className="ajustes-row-icon"><LayoutGrid size={18} /></div>
           <div className="ajustes-row-content">
-            <p className="ajustes-row-titulo">Mis Tarjetas y Mis Pagos</p>
+            <p className="ajustes-row-titulo">Tarjetas, pagos y semana</p>
             <p className="ajustes-row-sub" data-testid="widget-estado">{estado}</p>
           </div>
           <button className="ajustes-row-action" aria-expanded={abierto} data-testid="widget-configurar-button" onClick={() => setAbierto(!abierto)}>{abierto ? "Cerrar" : "Configurar"}</button>
@@ -75,7 +76,8 @@ export default function WidgetsCard() {
             </ol>
             <BotonCopiar texto={script("tarjetas")} testId="widget-copiar-tarjetas">Copiar Mis Tarjetas</BotonCopiar>
             <BotonCopiar texto={script("pagos")} testId="widget-copiar-pagos">Copiar Mis Pagos</BotonCopiar>
-            <ol start={3}><li>{conexion && !llave ? "Tu llave ya sirve para los dos widgets. No necesitas otra en este iPhone." : "Crea tu llave y cópiala. Sirve para los dos widgets."}</li></ol>
+            <BotonCopiar texto={script("pulso")} testId="widget-copiar-pulso">Copiar Pulso Semanal</BotonCopiar>
+            <ol start={3}><li>{conexion && !llave ? "Tu llave ya sirve para todos los widgets. No necesitas otra en este iPhone." : "Crea tu llave y cópiala. Sirve para todos los widgets."}</li></ol>
             {llave
               ? <BotonCopiar key={llave} texto={llave} testId="widget-copiar-llave">Copiar llave</BotonCopiar>
               : <button className="ajustes-btn dark" style={{ width: "100%", minHeight: 44, margin: "4px 0 12px" }} data-testid="widget-crear-llave" onClick={crearLlave}>{conexion ? "Crear otra llave" : "Crear mi llave"}</button>}
@@ -83,7 +85,7 @@ export default function WidgetsCard() {
               <li>En Scriptable ejecuta el script. Si te pide la llave, pégala.</li>
               <li>Agrega el widget de Scriptable a tu pantalla de inicio. Mantenlo presionado, toca Editar widget y elige el script.</li>
             </ol>
-            <p>La llave solo permite leer el resumen de tus tarjetas y tus próximos pagos. No se vuelve a mostrar; si la pierdes, crea otra.</p>
+            <p>La llave solo permite leer el resumen de tus tarjetas, tus próximos pagos y tu plan semanal. No se vuelve a mostrar; si la pierdes, crea otra.</p>
             {conexion && <button className="ajustes-row-action wt-quitar" data-testid="widget-desconectar" onClick={quitar}>Desconectar widgets</button>}
           </div>
         )}
