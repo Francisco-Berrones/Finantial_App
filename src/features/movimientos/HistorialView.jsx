@@ -57,7 +57,8 @@ export default function HistorialView({ movimientos, cuentas, tarjetas, onDelete
     .filter((m) => m.tipo_accion === "ingreso_cuenta")
     .reduce((s, m) => s + Number(m.monto), 0);
   const totalGastos = movimientosMes
-    .filter((m) => TIPOS_GASTO.includes(m.tipo_accion))
+    // El pago a la tarjeta no suma: sus compras ya se contaron.
+    .filter((m) => m.tipo_accion !== "pago_tarjeta" && TIPOS_GASTO.includes(m.tipo_accion))
     .reduce((s, m) => s + Number(m.monto), 0);
   const balanceMes = totalIngresos - totalGastos;
 

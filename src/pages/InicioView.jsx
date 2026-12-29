@@ -6,7 +6,8 @@ import PagosSemanaCard from "../features/recordatorios/PagosSemanaCard";
 import PorConfirmarCard from "../features/notificaciones/PorConfirmarCard";
 import MovimientoCard from "../features/movimientos/MovimientoCard";
 
-const TIPOS_GASTO = ["gasto_credito", "gasto_debito", "pago_tarjeta"];
+// El pago a la tarjeta no es un gasto nuevo: las compras ya se contaron al hacerlas.
+const TIPOS_GASTO = ["gasto_credito", "gasto_debito"];
 
 function claveMes(fecha) {
   const d = new Date(fecha);
