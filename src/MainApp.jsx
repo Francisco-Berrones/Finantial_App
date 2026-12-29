@@ -18,6 +18,7 @@ import RecordatoriosView from "./features/recordatorios/RecordatoriosView";
 import NuevoMovimientoView from "./features/movimientos/NuevoMovimientoView";
 import TarjetaDetalleView from "./features/tarjetas/TarjetaDetalleView";
 import EstadosCuentaView from "./features/estados/EstadosCuentaView";
+import { useNotificaciones } from "./features/notificaciones/useNotificaciones";
 import { useComprasMsi } from "./features/estados/useComprasMsi";
 import ResumenCategoriasView from "./features/resumen/ResumenCategoriasView";
 import AjustesView from "./pages/AjustesView";
@@ -31,6 +32,7 @@ export default function MainApp({ session }) {
   const { recordatorios, fetchRecordatorios } = useRecordatorios();
 
   const { comprasMsi, fetchComprasMsi } = useComprasMsi();
+  const { porConfirmar, fetchNotificaciones, confirmarNotificacion, descartarNotificacion } = useNotificaciones();
 
   const [view, setView] = useState("inicio");
   const [seleccionEstado, setSeleccionEstado] = useState(null);
@@ -52,9 +54,9 @@ export default function MainApp({ session }) {
   const pendientesSuscripciones = suscripciones.filter((s) => s.pendiente_confirmar);
 
   const fetchAll = useCallback(async () => {
-    await Promise.all([fetchCuentas(), fetchTarjetas(), fetchMovimientos(), fetchCategorias(), fetchSuscripciones(), fetchRecordatorios(), fetchComprasMsi()]);
+    await Promise.all([fetchCuentas(), fetchTarjetas(), fetchMovimientos(), fetchCategorias(), fetchSuscripciones(), fetchRecordatorios(), fetchComprasMsi(), fetchNotificaciones()]);
     setCargando(false);
-  }, [fetchCuentas, fetchTarjetas, fetchMovimientos, fetchCategorias, fetchSuscripciones, fetchRecordatorios, fetchComprasMsi]);
+  }, [fetchCuentas, fetchTarjetas, fetchMovimientos, fetchCategorias, fetchSuscripciones, fetchRecordatorios, fetchComprasMsi, fetchNotificaciones]);
 
   const crearCategoria = async (nombre, { icono, color } = {}) => {
     const creada = await addCategoria({ nombre, userId: session.user.id, icono, color });
@@ -63,6 +65,13 @@ export default function MainApp({ session }) {
   };
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  // Al volver a la app desde el celular, trae las compras que llegaron mientras tanto.
+  useEffect(() => {
+    const alVolver = () => { if (document.visibilityState === "visible") fetchAll(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [fetchAll]);
 
   useEffect(() => {
     if (!cargando && pendientesSuscripciones.length > 0) setMostrarPendientes(true);
@@ -305,7 +314,7 @@ export default function MainApp({ session }) {
         </motion.div>
       ) : view == "ajustes" ? (
         <motion.div key="ajustes" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
-        <AjustesView session={session} oscuro={oscuro} onToggleOscuro={toggleOscuro} onBack={() => setView("inicio")} />
+        <AjustesView session={session} tarjetas={tarjetas} onCambioTarjetas={fetchTarjetas} oscuro={oscuro} onToggleOscuro={toggleOscuro} onBack={() => setView("inicio")} />
         </motion.div>
       ) : view === "nuevaCuenta" ? (
         <motion.div key="nuevaCuenta" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
@@ -387,6 +396,9 @@ export default function MainApp({ session }) {
                     onNavigateCuentas={() => setView("cuentas")}
                     comprasMsi={comprasMsi}
                     onAbrirEstados={abrirEstados}
+                    porConfirmar={porConfirmar}
+                    onConfirmarCompra={async (id, datos) => { if (await confirmarNotificacion(id, datos)) await fetchAll(); }}
+                    onDescartarCompra={async (id) => { if (await descartarNotificacion(id)) await fetchNotificaciones(); }}
                     onAgregarRecordatorio={abrirSuscripciones}
                     onAbrirResumen={() => setView("resumen")}
                     onAbrirHistorial={() => setView("historial")}

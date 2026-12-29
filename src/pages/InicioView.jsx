@@ -3,6 +3,7 @@ import { fmt, fmtDiaCorto } from "../shared/format";
 import { iconoPorCategoria } from "../shared/categoriaIconos";
 import { estadosDeTarjeta, etiquetaTarjeta } from "../features/estados/estadosDeCuenta";
 import PagosSemanaCard from "../features/recordatorios/PagosSemanaCard";
+import PorConfirmarCard from "../features/notificaciones/PorConfirmarCard";
 import MovimientoCard from "../features/movimientos/MovimientoCard";
 
 const TIPOS_GASTO = ["gasto_credito", "gasto_debito", "pago_tarjeta"];
@@ -60,7 +61,7 @@ function calcularMayorCategoria(movimientos) {
   return { nombre, total, cambioPct, ultimosMeses, maxUltimosMeses };
 }
 
-export default function InicioView({ cuentas, tarjetas, movimientos, recordatorios = [], comprasMsi = [], onNavigateCuentas, onAbrirEstados, onAgregarRecordatorio, onAbrirResumen, onAbrirHistorial, onPagarTarjeta, onPagarSuscripcion }) {
+export default function InicioView({ cuentas, tarjetas, movimientos, recordatorios = [], comprasMsi = [], porConfirmar = [], onConfirmarCompra, onDescartarCompra, onNavigateCuentas, onAbrirEstados, onAgregarRecordatorio, onAbrirResumen, onAbrirHistorial, onPagarTarjeta, onPagarSuscripcion }) {
   const totalAhorro = cuentas.reduce((s, c) => s + Math.max(0, Number(c.saldo) || 0), 0);
   const hayCuentas = cuentas.length > 0;
   const hayTarjetas = tarjetas.length > 0;
@@ -153,6 +154,8 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
         </div>
       ) : (
         <>
+          <PorConfirmarCard compras={porConfirmar} tarjetas={tarjetas} onConfirmar={onConfirmarCompra} onDescartar={onDescartarCompra} />
+
           <PagosSemanaCard
             recordatorios={recordatorios.map((r) => {
               const tarjeta = r.tipo === "tarjeta" && tarjetas.find((t) => t.id === r.id);
