@@ -53,7 +53,7 @@ describe("TarjetaDetalleView", () => {
 
     expect(screen.getByText("Aún no se registra un corte para esta tarjeta.")).toBeInTheDocument();
     expect(screen.getByTestId("tarjeta-detalle-saldo-pagar-sin-dato")).toBeInTheDocument();
-    expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("tarjeta-detalle-saldo-pagar")).not.toBeInTheDocument();
     expect(screen.getByTestId("tarjeta-detalle-saldo-actual")).toHaveTextContent("$1,200.00");
   });
 

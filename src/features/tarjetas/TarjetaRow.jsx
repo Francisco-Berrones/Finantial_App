@@ -67,7 +67,7 @@ export default function TarjetaRow({ tarjeta, onDelete, onClick, onPagarAhora })
             </div>
           </div>
           <div>
-            <p className="tarjeta-bento-hero-saldo-label">SALDO ACTUAL</p>
+            <p className="tarjeta-bento-hero-saldo-label">DEUDA TOTAL</p>
             <p className="tarjeta-bento-hero-saldo mono">{fmt(tarjeta.saldo_usado)}</p>
           </div>
         </div>

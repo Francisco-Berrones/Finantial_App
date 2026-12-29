@@ -4,11 +4,12 @@ import { ArrowLeft, CreditCard, Nfc, Pencil, Plus } from "lucide-react";
 import { fmt, fmtFechaCorta } from "../../shared/format";
 import { diasHasta, formatDiasFaltantes } from "../../shared/dateUtils";
 import { gradienteBanco } from "../../shared/bancoColores";
+import { resumenDeTarjeta } from "../estados/estadosDeCuenta";
 import { useMsiDetalle } from "./useMsiDetalle";
 import MovimientoCard from "../movimientos/MovimientoCard";
 import NuevaCompraMsiModal from "./NuevaCompraMsiModal";
 
-export default function TarjetaDetalleView({ tarjeta, categorias = [], movimientos = [], crearCategoria, onBack, onGuardarCortePago, onRegistrada, onVerHistorial }) {
+export default function TarjetaDetalleView({ tarjeta, categorias = [], movimientos = [], comprasMsi = [], crearCategoria, onBack, onGuardarCortePago, onRegistrada, onVerHistorial }) {
   const { compras, cargando, fetchMsi, registrarCompra } = useMsiDetalle(tarjeta?.id);
   const [editando, setEditando] = useState(false);
   const [diaCorte, setDiaCorte] = useState("");
@@ -22,6 +23,7 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
   const diasCorte = diasHasta(tarjeta.dia_corte);
   const diasPago = diasHasta(tarjeta.dia_pago);
   const disponible = tarjeta.linea_total - tarjeta.saldo_usado;
+  const { saldoActual, aMeses } = resumenDeTarjeta(tarjeta, comprasMsi, movimientos);
   const porcentajeUsado = tarjeta.linea_total > 0
     ? Math.min(100, Math.max(0, (tarjeta.saldo_usado / tarjeta.linea_total) * 100))
     : 0;
@@ -171,7 +173,7 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
             <div className="tarjeta-det-visual-top">
               <div>
                 <p className="tarjeta-det-visual-saldo-label">SALDO ACTUAL</p>
-                <p className="tarjeta-det-visual-saldo mono">{fmt(tarjeta.saldo_usado)}</p>
+                <p className="tarjeta-det-visual-saldo mono" data-testid="tarjeta-detalle-actual">{fmt(saldoActual)}</p>
               </div>
               <Nfc size={28} />
             </div>
@@ -192,14 +194,18 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
               <div className="tarjeta-det-bento-bar-fill" style={{ width: `${porcentajeUsado}%` }} />
             </div>
           </div>
-          <div className="tarjeta-det-bento-card" style={{ gridColumn: "span 2" }}>
+          <div className="tarjeta-det-bento-card">
+            <p className="tarjeta-det-bento-label">A meses, después</p>
+            <p className="tarjeta-det-bento-valor mono" data-testid="tarjeta-detalle-a-meses">{fmt(aMeses)}</p>
+          </div>
+          <div className="tarjeta-det-bento-card">
             <p className="tarjeta-det-bento-label">Disponible</p>
             <p className="tarjeta-det-bento-valor mono">{fmt(disponible)}</p>
           </div>
         </div>
 
         <div className="tarjeta-det-section-head">
-          <span className="tarjeta-det-section-titulo">Saldo a pagar vs. saldo actual</span>
+          <span className="tarjeta-det-section-titulo">Saldo a pagar y deuda total</span>
         </div>
         <div className="tarjeta-det-saldo-grid">
           <div className="tarjeta-det-saldo-card pagar">
@@ -223,7 +229,7 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
             )}
           </div>
           <div className="tarjeta-det-saldo-card actual">
-            <p className="tarjeta-det-saldo-label">Saldo actual</p>
+            <p className="tarjeta-det-saldo-label">Deuda total</p>
             <p className="tarjeta-det-saldo-valor mono" data-testid="tarjeta-detalle-saldo-actual">{fmt(tarjeta.saldo_usado)}</p>
             <p className="tarjeta-det-saldo-nota">
               {tarjeta.saldo_a_pagar != null
@@ -310,7 +316,7 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
         </AnimatePresence>
 
         <div className="tarjeta-det-section-head">
-          <span className="tarjeta-det-section-titulo">Pagos a Meses Sin Intereses</span>
+          <span className="tarjeta-det-section-titulo">Compras a meses</span>
         </div>
 
         {cargando ? (

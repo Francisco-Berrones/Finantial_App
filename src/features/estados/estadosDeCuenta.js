@@ -147,6 +147,14 @@ export function estadosDeTarjeta(tarjeta, comprasMsi, movimientos, ahora = new D
   return estados.map((e) => ({ ...e, mes: claveMes(e.limite) }));
 }
 
+// Como lo reparte el banco: lo que toca pagar ahora (con compras nuevas) y, aparte,
+// las mensualidades que se pagan después. Las dos cifras suman la deuda total.
+export function resumenDeTarjeta(tarjeta, comprasMsi, movimientos, ahora = new Date()) {
+  const despues = estadosDeTarjeta(tarjeta, comprasMsi, movimientos, ahora).slice(1);
+  const aMeses = centavos(despues.reduce((s, e) => s + e.totalMensualidades, 0));
+  return { saldoActual: centavos((Number(tarjeta.saldo_usado) || 0) - aMeses), aMeses };
+}
+
 // Todas las tarjetas, agrupadas por el mes en que se pagan.
 export function proximosPorMes(estadosPorTarjeta) {
   const meses = new Map();
