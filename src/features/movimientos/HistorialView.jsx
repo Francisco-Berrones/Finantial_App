@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Search, Calendar, ArrowUp, ArrowDown } from "lucide-react";
 import MovimientoCard from "./MovimientoCard";
+import { TIPOS_GASTO } from "../../shared/constants";
 import { fmt, fmtMesAno, fmtDiaCorto, fmtDiaLargo } from "../../shared/format";
 
-const TIPOS_GASTO = ["gasto_credito", "gasto_debito", "pago_tarjeta"];
+// El filtro "Gastos" también lista los pagos a tarjeta, aunque no se sumen al total.
+const TIPOS_SALIDA = [...TIPOS_GASTO, "pago_tarjeta"];
 
 function fechaCumpleFiltro(fechaIso, filtro) {
   if (filtro === "todos") return true;
@@ -70,12 +72,12 @@ export default function HistorialView({ movimientos, cuentas, tarjetas, onDelete
 
   const movimientosFiltrados = movimientos.filter((m) => {
     if (targetFiltro !== "todos" && m.target_id !== targetFiltro && m.origen_cuenta_id !== targetFiltro) return false;
-    if (tipoFiltro === "gastos" && !TIPOS_GASTO.includes(m.tipo_accion)) return false;
+    if (tipoFiltro === "gastos" && !TIPOS_SALIDA.includes(m.tipo_accion)) return false;
     if (tipoFiltro === "ingresos" && m.tipo_accion !== "ingreso_cuenta") return false;
     if (!fechaCumpleFiltro(m.fecha, fechaFiltro)) return false;
     if (busqueda.trim()) {
       const texto = busqueda.trim().toLowerCase();
-      const campos = [m.nota, m.target_nombre, m.categoria?.nombre].filter(Boolean).join(" ").toLowerCase();
+      const campos = [m.nota, m.target_nombre, m.origen_cuenta_nombre, m.categoria?.nombre].filter(Boolean).join(" ").toLowerCase();
       if (!campos.includes(texto)) return false;
     }
     return true;
@@ -101,7 +103,7 @@ export default function HistorialView({ movimientos, cuentas, tarjetas, onDelete
           --bg: #101317; --surface: #1B1F23; --surface-hi: #262B30; --surface-low: #15181B;
           --primary: #DAE2FD; --on-primary: #131B2E;
           --secondary-container: #3A4A63; --on-secondary-container: #B8C6E0;
-          --primary-fixed: #3A4A63; --primary-container: #2A3550;
+          --primary-fixed: #3A4A63; --primary-container: #DAE2FD;
           --on-surface: #E2E2E6; --on-surface-variant: #C4C6D0;
           --outline: #8D9199; --outline-variant: #43474E;
           --income: #6DDD8C; --expense: #FFB4AB;
@@ -110,10 +112,10 @@ export default function HistorialView({ movimientos, cuentas, tarjetas, onDelete
         .historial-buscar input { flex: 1; border: none; background: transparent; font-family: Inter, sans-serif; font-size: 16px; color: var(--on-surface); outline: none; }
         .historial-buscar input::placeholder { color: var(--outline); }
 
-        .historial-balance { background: var(--surface); border: 1px solid var(--surface-low); border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(13,28,47,0.04); display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+        .historial-balance { background: var(--surface); border: 1px solid var(--surface-low); border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(13,28,47,0.04); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
         .historial-balance-label { font-size: 13px; font-weight: 500; color: var(--on-surface-variant); margin: 0 0 4px; }
         .historial-balance-valor { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; margin: 0; color: var(--primary); }
-        .historial-balance-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+        .historial-balance-right { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
         .historial-balance-pill { background: var(--secondary-container); color: var(--on-secondary-container); font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: 9999px; }
         .historial-balance-flujos { display: flex; gap: 10px; }
         .historial-balance-flujo { display: flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 600; }

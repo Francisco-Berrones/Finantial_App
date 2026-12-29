@@ -3,8 +3,8 @@
   "short_name": "Mi cartera",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#DEDACA",
-  "theme_color": "#DEDACA",
+  "background_color": "#F7F9FB",
+  "theme_color": "#F7F9FB",
   "icons": [
     {
       "src": "/icon-192.png",

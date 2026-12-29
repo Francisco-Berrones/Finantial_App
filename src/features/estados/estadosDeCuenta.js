@@ -147,6 +147,16 @@ export function estadosDeTarjeta(tarjeta, comprasMsi, movimientos, ahora = new D
   return estados.map((e) => ({ ...e, mes: claveMes(e.limite) }));
 }
 
+// Cada tarjeta con su próximo estado. Primero lo que ya toca pagar (corte
+// cerrado), por fecha límite; luego lo que va al corriente y al final las que no
+// tienen fechas configuradas.
+export function tarjetasPorUrgencia(tarjetas, comprasMsi = [], movimientos = []) {
+  const grupo = (e) => (!e ? 2 : e.tipo === "cerrado" ? 0 : 1);
+  return tarjetas
+    .map((tarjeta) => ({ tarjeta, estado: estadosDeTarjeta(tarjeta, comprasMsi, movimientos)[0] || null }))
+    .sort((a, b) => grupo(a.estado) - grupo(b.estado) || (a.estado && b.estado ? a.estado.limite - b.estado.limite : 0));
+}
+
 // Todas las tarjetas, agrupadas por el mes en que se pagan.
 export function proximosPorMes(estadosPorTarjeta) {
   const meses = new Map();

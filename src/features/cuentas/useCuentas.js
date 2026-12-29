@@ -13,11 +13,13 @@ export function useCuentas() {
     setCuentas(data || []);
   }, []);
 
-  const addCuenta = useCallback(async ({ nombre, saldo, proposito, userId }) => {
+  const addCuenta = useCallback(async ({ nombre, saldo, proposito, metaMonto, metaFecha, userId }) => {
     const { error } = await supabase.from("cuentas").insert({
       nombre: nombre.trim(),
       saldo: parseFloat(saldo) || 0,
       proposito: proposito || null,
+      meta_monto: parseFloat(metaMonto) || null,
+      meta_fecha: metaFecha || null,
       user_id: userId,
     });
     if (error) {
@@ -36,5 +38,18 @@ export function useCuentas() {
     return true;
   }, []);
 
-  return { cuentas, fetchCuentas, addCuenta, deleteCuenta };
+  // Sin monto, la meta se quita y queda como cuenta normal.
+  const updateMeta = useCallback(async (id, { metaMonto, metaFecha }) => {
+    const { error } = await supabase
+      .from("cuentas")
+      .update({ meta_monto: parseFloat(metaMonto) || null, meta_fecha: metaFecha || null })
+      .eq("id", id);
+    if (error) {
+      alert(error.message);
+      return false;
+    }
+    return true;
+  }, []);
+
+  return { cuentas, fetchCuentas, addCuenta, deleteCuenta, updateMeta };
 }

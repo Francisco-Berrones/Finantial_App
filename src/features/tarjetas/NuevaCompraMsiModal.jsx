@@ -39,7 +39,7 @@ export default function NuevaCompraMsiModal({ categorias, crearCategoria, onGuar
         .app-root[data-theme="dark"] .nueva-msi-backdrop {
           --bg: #1B1F23; --surface: #262B30; --surface-low: #15181B; --surface-hi: #262B30; --chip-bg: #262B30;
           --on-surface: #E2E2E6; --on-surface-variant: #C4C6D0; --outline: #8D9199; --outline-variant: #43474E;
-          --primary: #DAE2FD; --on-primary: #131B2E; --primary-container: #2A3550;
+          --primary: #DAE2FD; --on-primary: #131B2E; --primary-container: #DAE2FD;
           --secondary-container: #3A4A63; --primary-fixed: #3A4A63;
         }
         .nueva-msi-sheet { width: 100%; max-width: 480px; max-height: 92vh; background: var(--bg); border-radius: 28px 28px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,0.2); display: flex; flex-direction: column; font-family: Inter, sans-serif; }

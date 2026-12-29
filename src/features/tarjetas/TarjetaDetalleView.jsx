@@ -5,10 +5,12 @@ import { fmt, fmtFechaCorta } from "../../shared/format";
 import { diasHasta, formatDiasFaltantes } from "../../shared/dateUtils";
 import { gradienteBanco } from "../../shared/bancoColores";
 import { useMsiDetalle } from "./useMsiDetalle";
+import BotonEliminar from "../../shared/BotonEliminar";
+import { etiquetaTarjeta } from "../estados/estadosDeCuenta";
 import MovimientoCard from "../movimientos/MovimientoCard";
 import NuevaCompraMsiModal from "./NuevaCompraMsiModal";
 
-export default function TarjetaDetalleView({ tarjeta, categorias = [], movimientos = [], crearCategoria, onBack, onGuardarCortePago, onRegistrada, onVerHistorial }) {
+export default function TarjetaDetalleView({ tarjeta, categorias = [], movimientos = [], crearCategoria, onBack, onGuardarCortePago, onRegistrada, onVerHistorial, onPagar, onEliminar }) {
   const { compras, cargando, fetchMsi, registrarCompra } = useMsiDetalle(tarjeta?.id);
   const [editando, setEditando] = useState(false);
   const [diaCorte, setDiaCorte] = useState("");
@@ -63,7 +65,7 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
       <style>{`
         .tarjeta-det-root {
           --bg: #F7F9FB; --surface: #FFFFFF; --surface-low: #F2F4F6; --surface-hi: #E6E8EA;
-          --primary: #000000; --on-primary: #FFFFFF; --primary-container: #131B2E;
+          --primary: #000000; --on-primary: #FFFFFF; --primary-container: #131B2E; --acento: #131B2E;
           --on-surface: #1A1C1E; --on-surface-variant: #44474E; --on-secondary-container: #57657B;
           --outline: #76777D; --outline-variant: #C6C6CD; --expense: #BA1A1A;
           min-height: 100vh; min-height: 100dvh;
@@ -72,8 +74,8 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
         }
         .app-root[data-theme="dark"] .tarjeta-det-root {
           --bg: #101317; --surface: #1B1F23; --surface-low: #15181B; --surface-hi: #262B30;
-          --primary: #DAE2FD; --on-primary: #131B2E; --primary-container: #2A3550;
-          --on-surface: #E2E2E6; --on-surface-variant: #C4C6D0; --on-secondary-container: #B8C6E0;
+          --primary: #DAE2FD; --on-primary: #131B2E; --primary-container: #2A3550; --acento: #DAE2FD;
+          --on-surface: #E2E2E6; --on-surface-variant: #C4C6D0; --secondary-container: #3A4A63; --on-secondary-container: #B8C6E0;
           --outline: #8D9199; --outline-variant: #43474E; --expense: #FFB4AB;
         }
         .tarjeta-det-header { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: 14px 12px; display: flex; align-items: center; }
@@ -96,13 +98,14 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
         .tarjeta-det-visual-nombre { font-size: 14px; font-weight: 600; }
         .tarjeta-det-visual-banco { font-size: 12px; opacity: 0.8; }
 
+        .tarjeta-det-pagar { width: 100%; min-height: 52px; margin-bottom: 20px; border: none; border-radius: 14px; background: var(--primary); color: var(--on-primary); font-family: Inter, sans-serif; font-size: 16px; font-weight: 600; cursor: pointer; }
         .tarjeta-det-bento { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
         .tarjeta-det-bento-limite { grid-column: span 2; background: var(--surface); border: 1px solid var(--outline-variant); border-radius: 16px; padding: 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
         .tarjeta-det-bento-card { background: var(--surface); border: 1px solid var(--outline-variant); border-radius: 16px; padding: 16px; }
         .tarjeta-det-bento-label { font-size: 12px; color: var(--on-surface-variant); margin: 0 0 4px; }
         .tarjeta-det-bento-valor { font-size: 18px; font-weight: 700; color: var(--on-surface); }
         .tarjeta-det-bento-bar { height: 6px; width: 100px; flex-shrink: 0; background: var(--surface-hi); border-radius: 9999px; overflow: hidden; }
-        .tarjeta-det-bento-bar-fill { height: 100%; background: var(--primary-container); }
+        .tarjeta-det-bento-bar-fill { height: 100%; background: var(--acento); }
 
         .tarjeta-det-saldo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; margin-bottom: 24px; }
         .tarjeta-det-saldo-card { background: var(--surface); border: 1px solid var(--outline-variant); border-radius: 16px; padding: 16px; }
@@ -116,7 +119,7 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
 
         .tarjeta-det-section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
         .tarjeta-det-section-titulo { font-size: 16px; font-weight: 600; color: var(--on-surface); }
-        .tarjeta-det-section-link { background: none; border: none; color: var(--primary-container); font-family: Inter, sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; }
+        .tarjeta-det-section-link { background: none; border: none; color: var(--acento); font-family: Inter, sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; }
         .tarjeta-det-editar-btn { background: none; border: none; color: var(--on-surface-variant); cursor: pointer; padding: 4px; display: flex; }
 
         .tarjeta-det-cortepago { display: flex; gap: 10px; margin-bottom: 24px; }
@@ -129,7 +132,7 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
         .tarjeta-det-cortepago-form input { flex: 1; box-sizing: border-box; height: 44px; padding: 0 12px; background: var(--surface-low); border: 1px solid var(--outline-variant); border-radius: 10px; font-family: Inter, sans-serif; font-size: 15px; color: var(--on-surface); outline: none; }
         .tarjeta-det-cortepago-form-btns { display: flex; gap: 8px; }
         .tarjeta-det-btn { font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; border: 1px solid var(--outline-variant); background: var(--surface); color: var(--on-surface); padding: 10px 16px; border-radius: 10px; cursor: pointer; flex: 1; }
-        .tarjeta-det-btn.dark { background: var(--primary-container); color: var(--on-primary); border-color: var(--primary-container); }
+        .tarjeta-det-btn.dark { background: var(--primary-container); color: #FFFFFF; border-color: var(--primary-container); }
 
         .tarjeta-det-msi-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
         .tarjeta-det-msi-card { background: var(--surface); border: 1px solid var(--outline-variant); border-left: 4px solid var(--primary-container); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -142,9 +145,9 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
         .tarjeta-det-msi-monto { font-size: 14px; font-weight: 700; color: var(--on-surface); }
         .tarjeta-det-msi-resta { font-size: 12px; color: var(--on-surface-variant); }
         .tarjeta-det-msi-progreso-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 500; color: var(--on-surface-variant); }
-        .tarjeta-det-msi-progreso-pct { color: var(--primary-container); font-weight: 700; }
+        .tarjeta-det-msi-progreso-pct { color: var(--acento); font-weight: 700; }
         .tarjeta-det-msi-bar { height: 6px; width: 100%; background: var(--surface-hi); border-radius: 9999px; overflow: hidden; }
-        .tarjeta-det-msi-bar-fill { height: 100%; background: var(--primary-container); }
+        .tarjeta-det-msi-bar-fill { height: 100%; background: var(--acento); }
         .tarjeta-det-msi-empty { font-size: 13px; color: var(--outline); padding: 8px 0 16px; }
 
         .tarjeta-det-msi-add-link { width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--surface); border: 2px dashed var(--outline-variant); border-radius: 14px; padding: 14px; color: var(--on-surface-variant); font-family: Inter, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; margin-bottom: 24px; }
@@ -181,6 +184,10 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
             </div>
           </div>
         </div>
+
+        {onPagar && Number(tarjeta.saldo_usado) > 0 && (
+          <button type="button" className="tarjeta-det-pagar" data-testid="tarjeta-detalle-pagar-button" onClick={() => onPagar(tarjeta.id)}>Registrar pago</button>
+        )}
 
         <div className="tarjeta-det-bento">
           <div className="tarjeta-det-bento-limite">
@@ -388,6 +395,15 @@ export default function TarjetaDetalleView({ tarjeta, categorias = [], movimient
               <MovimientoCard key={m.id} movimiento={m} />
             ))}
           </div>
+        )}
+
+        {onEliminar && (
+          <BotonEliminar
+            texto="Eliminar tarjeta"
+            testid="tarjeta-eliminar"
+            aviso={`Se borra "${etiquetaTarjeta(tarjeta)}" con su deuda de ${fmt(tarjeta.saldo_usado)} y sus compras a meses. Los movimientos se quedan en Historial.`}
+            onEliminar={() => onEliminar(tarjeta.id)}
+          />
         )}
       </div>
     </div>

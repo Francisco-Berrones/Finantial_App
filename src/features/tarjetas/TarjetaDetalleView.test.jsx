@@ -176,4 +176,19 @@ describe("TarjetaDetalleView", () => {
       categoriaId: "cat-nueva",
     });
   });
+
+  it("registers a payment, and only deletes the tarjeta after confirming", async () => {
+    useMsiDetalle.mockReturnValue({ compras: [], cargando: false, fetchMsi: vi.fn() });
+    const onPagar = vi.fn();
+    const onEliminar = vi.fn().mockResolvedValue();
+    render(<TarjetaDetalleView tarjeta={{ id: "t1", nombre: "Titular", banco: "Nu", linea_total: 1000, saldo_usado: 300 }} onBack={vi.fn()} onPagar={onPagar} onEliminar={onEliminar} />);
+    fireEvent.click(screen.getByTestId("tarjeta-detalle-pagar-button"));
+    expect(onPagar).toHaveBeenCalledWith("t1");
+    fireEvent.click(screen.getByTestId("tarjeta-eliminar"));
+    expect(screen.getByRole("alert")).toHaveTextContent("deuda de $300.00");
+    expect(onEliminar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("tarjeta-eliminar-confirmar"));
+    await waitFor(() => expect(onEliminar).toHaveBeenCalledWith("t1"));
+    await waitFor(() => expect(screen.getByTestId("tarjeta-eliminar-confirmar")).toBeEnabled());
+  });
 });

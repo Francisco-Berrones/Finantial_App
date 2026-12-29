@@ -26,6 +26,23 @@ describe("HistorialView", () => {
     expect(lista.queryByText(/Gasto con crédito/)).not.toBeInTheDocument();
   });
 
+  it("una transferencia se ve en las dos cuentas y no cuenta como ingreso ni gasto", () => {
+    const transferencia = { id: 14, tipo_accion: "transferencia", target_id: "cuenta-2", target_nombre: "Viaje", origen_cuenta_id: "cuenta-1", origen_cuenta_nombre: "Cuenta Nómina", fecha: new Date().toISOString(), monto: 700, nota: "Transferencia" };
+    render(<HistorialView movimientos={[...movimientos, transferencia]} cuentas={[...cuentas, { id: "cuenta-2", nombre: "Viaje" }]} tarjetas={tarjetas} onDelete={vi.fn()} />);
+    expect(document.querySelector(".historial-balance")).toHaveTextContent("$50.00");
+    expect(document.querySelector(".historial-balance")).not.toHaveTextContent("700");
+    for (const id of ["cuenta-1", "cuenta-2"]) {
+      fireEvent.click(screen.getByTestId(`historial-chip-target-${id}`));
+      const lista = within(screen.getByTestId("historial-mov-list"));
+      expect(lista.getByText(/Cuenta Nómina → Viaje/)).toBeInTheDocument();
+      expect(lista.getByText("$700.00")).toBeInTheDocument();
+    }
+    for (const tipo of ["ingresos", "gastos"]) {
+      fireEvent.click(screen.getByTestId(`historial-chip-tipo-${tipo}`));
+      expect(screen.queryByText("$700.00")).not.toBeInTheDocument();
+    }
+  });
+
   it("toggles a tipo chip off when clicked again", () => {
     render(<HistorialView movimientos={movimientos} cuentas={cuentas} tarjetas={tarjetas} onDelete={vi.fn()} />);
     fireEvent.click(screen.getByTestId("historial-chip-tipo-ingresos"));
@@ -100,6 +117,8 @@ describe("HistorialView", () => {
     const movimientosDelMes = [
       { id: 30, tipo_accion: "ingreso_cuenta", target_id: "cuenta-1", target_nombre: "Cuenta Nómina", fecha: hoy, monto: 1000, nota: "" },
       { id: 31, tipo_accion: "gasto_credito", target_id: "tarjeta-1", target_nombre: "Oro", fecha: hoy, monto: 300, nota: "" },
+      // Pagar la tarjeta no es otro gasto: la compra ya se contó.
+      { id: 32, tipo_accion: "pago_tarjeta", target_id: "tarjeta-1", target_nombre: "Oro", fecha: hoy, monto: 250, nota: "" },
     ];
     render(<HistorialView movimientos={movimientosDelMes} cuentas={cuentas} tarjetas={tarjetas} onDelete={vi.fn()} />);
     expect(screen.getByText("$1,000.00")).toBeInTheDocument();

@@ -1,11 +1,11 @@
-import { TrendingDown, TrendingUp } from "lucide-react";
-import { fmt, fmtDiaCorto } from "../shared/format";
+import { ArrowDownLeft, ArrowUpRight, TrendingDown, TrendingUp } from "lucide-react";
+import { fmt } from "../shared/format";
+import { TIPOS_GASTO } from "../shared/constants";
 import { iconoPorCategoria } from "../shared/categoriaIconos";
-import { estadosDeTarjeta, etiquetaTarjeta } from "../features/estados/estadosDeCuenta";
+import { conNombreDeTarjeta } from "../features/recordatorios/pagos";
 import PagosSemanaCard from "../features/recordatorios/PagosSemanaCard";
+import TarjetasCarrusel from "../features/tarjetas/TarjetasCarrusel";
 import MovimientoCard from "../features/movimientos/MovimientoCard";
-
-const TIPOS_GASTO = ["gasto_credito", "gasto_debito", "pago_tarjeta"];
 
 function claveMes(fecha) {
   const d = new Date(fecha);
@@ -31,7 +31,7 @@ function centrarActual(meses) {
 function calcularMayorCategoria(movimientos) {
   const porMesYCategoria = {};
   movimientos.forEach((m) => {
-    if (m.tipo_accion !== "gasto_credito" && m.tipo_accion !== "gasto_debito") return;
+    if (!TIPOS_GASTO.includes(m.tipo_accion)) return;
     const clave = claveMes(m.fecha);
     const cat = m.categoria?.nombre || "Sin categoría";
     porMesYCategoria[clave] = porMesYCategoria[clave] || {};
@@ -60,8 +60,9 @@ function calcularMayorCategoria(movimientos) {
   return { nombre, total, cambioPct, ultimosMeses, maxUltimosMeses };
 }
 
-export default function InicioView({ cuentas, tarjetas, movimientos, recordatorios = [], comprasMsi = [], onNavigateCuentas, onAbrirEstados, onAgregarRecordatorio, onAbrirResumen, onAbrirHistorial, onPagarTarjeta, onPagarSuscripcion }) {
-  const totalAhorro = cuentas.reduce((s, c) => s + Math.max(0, Number(c.saldo) || 0), 0);
+export default function InicioView({ cuentas, tarjetas, movimientos, recordatorios = [], comprasMsi = [], onNavigateCuentas, onAbrirEstados, onAgregarRecordatorio, onAbrirResumen, onAbrirHistorial, onPagar }) {
+  // El dinero que hay hoy en las cuentas; no incluye crédito ni resta deudas.
+  const saldoTotal = cuentas.reduce((s, c) => s + (Number(c.saldo) || 0), 0);
   const hayCuentas = cuentas.length > 0;
   const hayTarjetas = tarjetas.length > 0;
 
@@ -74,10 +75,6 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
   const movimientosMes = movimientos.filter((m) => claveMes(m.fecha) === claveActual);
   const totalIngresosMes = movimientosMes.filter((m) => m.tipo_accion === "ingreso_cuenta").reduce((s, m) => s + Number(m.monto), 0);
   const totalGastosMes = movimientosMes.filter((m) => TIPOS_GASTO.includes(m.tipo_accion)).reduce((s, m) => s + Number(m.monto), 0);
-  const maxFlujoMes = Math.max(totalIngresosMes, totalGastosMes, 1);
-
-  // Próximo pago de cada tarjeta: el corte sin pagar o, si ya se pagó, el periodo abierto.
-  const proximoPago = (t) => estadosDeTarjeta(t, comprasMsi, movimientos)[0] || null;
 
   return (
     <div className="inicio-nuevo-root">
@@ -101,7 +98,14 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
           --income: #6DDD8C; --expense: #FFB4AB;
         }
         .inicio-saldo-label { font-size: 13px; font-weight: 500; color: var(--on-surface-variant); margin: 0 0 4px; }
-        .inicio-saldo-valor { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; color: var(--primary); margin: 0 0 24px; }
+        .inicio-saldo-valor { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; color: var(--primary); margin: 0; }
+        .inicio-saldo-cuentas { font-size: 13px; color: var(--on-surface-variant); margin: 2px 0 0; }
+        .inicio-flujo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 24px; }
+        .inicio-flujo-caja { min-width: 0; background: var(--surface); border-radius: 14px; padding: 14px; box-shadow: 0 2px 8px rgba(13,28,47,0.04); }
+        .inicio-flujo-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--on-surface-variant); }
+        .inicio-flujo-label.ingresos svg { color: var(--income); }
+        .inicio-flujo-label.gastos svg { color: var(--expense); }
+        .inicio-flujo-monto { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--on-surface); overflow-wrap: anywhere; }
 
         .inicio-section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
         .inicio-section-titulo { font-size: 18px; font-weight: 600; color: var(--primary); }
@@ -122,28 +126,16 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
         .inicio-gastos-barra { width: 8px; min-height: 6px; border-radius: 9999px; background: var(--outline-variant); }
         .inicio-gastos-barra.actual { background: var(--primary); }
 
-        .inicio-balance-fila { margin-bottom: 14px; }
-        .inicio-balance-fila:last-child { margin-bottom: 0; }
-        .inicio-balance-fila-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
-        .inicio-balance-fila-top span:first-child { color: var(--on-surface-variant); }
-        .inicio-balance-fila-top span:last-child { color: var(--primary); }
-        .inicio-balance-barra-fondo { height: 8px; width: 100%; background: var(--surface-hi); border-radius: 9999px; overflow: hidden; }
-        .inicio-balance-barra { height: 100%; border-radius: 9999px; background: var(--primary); }
-        .inicio-balance-barra.gastos { background: var(--outline); }
-
         .inicio-estados-link { min-height: 44px; }
-        .inicio-tarjetas { padding: 6px 16px; }
-        .inicio-tarjeta-fila { width: 100%; min-height: 56px; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: none; border: none; padding: 8px 0; color: var(--on-surface); font-family: Inter, sans-serif; font-size: 15px; text-align: left; cursor: pointer; }
-        .inicio-tarjeta-fila > span:last-child { text-align: right; }
-        .inicio-tarjeta-fila small { display: block; font-size: 13px; color: var(--on-surface-variant); }
 
-        .inicio-empty { color: var(--on-surface-variant); font-size: 14px; text-align: center; padding: 20px; border: 1.5px dashed var(--outline-variant); border-radius: 12px; margin-bottom: 20px; }
+        .inicio-empty { color: var(--on-surface-variant); font-size: 14px; text-align: center; padding: 20px; border: 1.5px dashed var(--outline-variant); border-radius: 12px; margin: 20px 0; }
         .inicio-empty button { margin-top: 12px; background: var(--primary); color: var(--on-primary); border: none; border-radius: 10px; padding: 10px 18px; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; }
         .inicio-mov-empty { color: var(--on-surface-variant); font-size: 14px; padding: 8px 4px; }
       `}</style>
 
-      <p className="inicio-saldo-label">Saldo Total</p>
-      <p className="inicio-saldo-valor mono">{fmt(totalAhorro)}</p>
+      <p className="inicio-saldo-label">Saldo total</p>
+      <p className="inicio-saldo-valor mono">{fmt(saldoTotal)}</p>
+      {hayCuentas && <p className="inicio-saldo-cuentas">En {cuentas.length} {cuentas.length === 1 ? "cuenta" : "cuentas"}</p>}
 
       {!hayCuentas && !hayTarjetas ? (
         <div className="inicio-empty">
@@ -153,13 +145,21 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
         </div>
       ) : (
         <>
+          <div className="inicio-flujo">
+            <div className="inicio-flujo-caja" data-testid="inicio-ingresos-mes">
+              <span className="inicio-flujo-label ingresos"><ArrowDownLeft size={16} /> Ingresos {mesCorto(claveActual)}</span>
+              <span className="inicio-flujo-monto mono">{fmt(totalIngresosMes)}</span>
+            </div>
+            <div className="inicio-flujo-caja" data-testid="inicio-gastos-mes">
+              <span className="inicio-flujo-label gastos"><ArrowUpRight size={16} /> Gastos {mesCorto(claveActual)}</span>
+              <span className="inicio-flujo-monto mono">{fmt(totalGastosMes)}</span>
+            </div>
+          </div>
+
           <PagosSemanaCard
-            recordatorios={recordatorios.map((r) => {
-              const tarjeta = r.tipo === "tarjeta" && tarjetas.find((t) => t.id === r.id);
-              return tarjeta ? { ...r, nombre: etiquetaTarjeta(tarjeta, tarjetas) } : r;
-            })}
+            recordatorios={conNombreDeTarjeta(recordatorios, tarjetas)}
             onAgregar={onAgregarRecordatorio}
-            onPagar={(r) => (r.tipo === "tarjeta" ? onPagarTarjeta(r.id) : onPagarSuscripcion(r))}
+            onPagar={onPagar}
           />
 
           {hayTarjetas && (
@@ -168,23 +168,7 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
                 <h2 className="inicio-section-titulo">Tarjetas</h2>
                 <button className="inicio-section-link inicio-estados-link" data-testid="inicio-estados-button" onClick={() => onAbrirEstados()}>Estados de cuenta</button>
               </div>
-              <div className="inicio-card inicio-tarjetas">
-                {tarjetas.map((t) => {
-                  const e = proximoPago(t);
-                  return (
-                    <button className="inicio-tarjeta-fila" key={t.id} data-testid={`inicio-tarjeta-${t.id}`} onClick={() => onAbrirEstados(t.id)}>
-                      <span>
-                        {etiquetaTarjeta(t, tarjetas)}
-                        <small>{e ? `${e.tipo === "cerrado" ? "Cerró" : "Corta"} el ${fmtDiaCorto(e.corte)}` : "Faltan fechas de corte y pago"}</small>
-                      </span>
-                      <span>
-                        <strong className="mono">{fmt(e ? e.total : t.saldo_usado)}</strong>
-                        <small>{e ? `Paga ${fmtDiaCorto(e.limite)}` : "Saldo actual"}</small>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <TarjetasCarrusel tarjetas={tarjetas} comprasMsi={comprasMsi} movimientos={movimientos} onAbrir={onAbrirEstados} />
             </section>
           )}
 
@@ -226,33 +210,6 @@ export default function InicioView({ cuentas, tarjetas, movimientos, recordatori
               </div>
             </section>
           )}
-
-          <section>
-            <div className="inicio-section-head">
-              <h2 className="inicio-section-titulo">Balance del Mes</h2>
-              <span className="inicio-section-link" style={{ cursor: "default" }}>{mesCorto(claveActual)}</span>
-            </div>
-            <div className="inicio-card">
-              <div className="inicio-balance-fila">
-                <div className="inicio-balance-fila-top">
-                  <span>Ingresos</span>
-                  <span className="mono">{fmt(totalIngresosMes)}</span>
-                </div>
-                <div className="inicio-balance-barra-fondo">
-                  <div className="inicio-balance-barra" style={{ width: `${(totalIngresosMes / maxFlujoMes) * 100}%` }} />
-                </div>
-              </div>
-              <div className="inicio-balance-fila">
-                <div className="inicio-balance-fila-top">
-                  <span>Gastos</span>
-                  <span className="mono">{fmt(totalGastosMes)}</span>
-                </div>
-                <div className="inicio-balance-barra-fondo">
-                  <div className="inicio-balance-barra gastos" style={{ width: `${(totalGastosMes / maxFlujoMes) * 100}%` }} />
-                </div>
-              </div>
-            </div>
-          </section>
 
         </>
       )}

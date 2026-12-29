@@ -63,7 +63,7 @@ export default function CategoriaPickerModal({ categorias, crearCategoria, onSel
         .cat-picker-color-btn.selected { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sel-color); }
         .cat-picker-crear-form-btns { display: flex; gap: 12px; padding-top: 4px; }
         .cat-picker-crear-form-btns button { flex: 1; padding: 12px; border-radius: 9999px; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; }
-        .cat-picker-crear-btn { background: var(--primary-container); color: var(--on-primary); border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .cat-picker-crear-btn { background: var(--primary-container); color: #FFFFFF; border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
         .cat-picker-cancelar-btn { background: none; border: 1px solid var(--outline-variant); color: var(--on-surface); }
       `}</style>
 

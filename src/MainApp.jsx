@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Home, Clock, Landmark, ReceiptText, Settings } from "lucide-react";
 import { supabase } from "./shared/lib/supabaseClient";
+import { pintarFondo } from "./shared/tema";
 import { useCuentas } from "./features/cuentas/useCuentas";
 import { useTarjetas } from "./features/tarjetas/useTarjetas";
 import { useMovimientos } from "./features/movimientos/useMovimientos";
@@ -12,9 +13,10 @@ import InicioView from "./pages/InicioView";
 import HistorialView from "./features/movimientos/HistorialView";
 import CuentasView from "./pages/CuentasView";
 import NuevaCuentaView from "./pages/NuevaCuentaView";
-import SuscripcionesView from "./pages/SuscripcionesView";
+import TransferirSheet from "./features/cuentas/TransferirSheet";
+import NuevaSuscripcionSheet from "./features/suscripciones/NuevaSuscripcionSheet";
 import SuscripcionesPendientesModal from "./features/suscripciones/SuscripcionesPendientesModal";
-import RecordatoriosView from "./features/recordatorios/RecordatoriosView";
+import PagarSheet from "./features/recordatorios/PagarSheet";
 import NuevoMovimientoView from "./features/movimientos/NuevoMovimientoView";
 import TarjetaDetalleView from "./features/tarjetas/TarjetaDetalleView";
 import EstadosCuentaView from "./features/estados/EstadosCuentaView";
@@ -23,9 +25,9 @@ import ResumenCategoriasView from "./features/resumen/ResumenCategoriasView";
 import AjustesView from "./pages/AjustesView";
 
 export default function MainApp({ session }) {
-  const { cuentas, fetchCuentas, addCuenta, deleteCuenta } = useCuentas();
+  const { cuentas, fetchCuentas, addCuenta, deleteCuenta, updateMeta } = useCuentas();
   const { tarjetas, fetchTarjetas, addTarjeta, deleteTarjeta, updateCortePago } = useTarjetas();
-  const { movimientos, fetchMovimientos, commitMovimiento, deleteMovimiento, commitPagoTarjeta } = useMovimientos();
+  const { movimientos, fetchMovimientos, commitMovimiento, deleteMovimiento, commitPagoTarjeta, transferir } = useMovimientos();
   const { categorias, fetchCategorias, addCategoria } = useCategorias();
   const { suscripciones, fetchSuscripciones, addSuscripcion, deleteSuscripcion, confirmarCobro } = useSuscripciones();
   const { recordatorios, fetchRecordatorios } = useRecordatorios();
@@ -34,13 +36,15 @@ export default function MainApp({ session }) {
 
   const [view, setView] = useState("inicio");
   const [seleccionEstado, setSeleccionEstado] = useState(null);
-  const [viewAntesSuscripciones, setViewAntesSuscripciones] = useState("cuentas");
+  const [tabCuentas, setTabCuentas] = useState("ahorro");
+  const [agregandoSuscripcion, setAgregandoSuscripcion] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [detalleTarjetaId, setDetalleTarjetaId] = useState(null);
   const [viewAntesDetalle, setViewAntesDetalle] = useState("inicio");
   const [mostrarPendientes, setMostrarPendientes] = useState(false);
+  const [pago, setPago] = useState(null); // { tipo: "tarjeta" | "suscripcion", id }
+  const [transferencia, setTransferencia] = useState(null); // { origenId?, destinoId? }
   const [presetPagoTarjetaId, setPresetPagoTarjetaId] = useState(null);
-  const [presetSuscripcion, setPresetSuscripcion] = useState(null);
   const [oscuro, setOscuro] = useState(() => localStorage.getItem("fintrack-modo-oscuro") === "1");
 
   const toggleOscuro = () => {
@@ -62,6 +66,8 @@ export default function MainApp({ session }) {
     return creada;
   };
 
+  useEffect(() => { pintarFondo(oscuro); }, [oscuro]);
+
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
   useEffect(() => {
@@ -80,34 +86,15 @@ export default function MainApp({ session }) {
     setView("estados");
   };
 
-  const abrirSuscripciones = () => {
-    setViewAntesSuscripciones(view);
-    setView("suscripciones");
-  };
-
   const abrirPagoTarjeta = (tarjetaId) => {
     setPresetPagoTarjetaId(tarjetaId);
     setView("nuevoMovimiento");
   };
 
-  const abrirPagoSuscripcion = (suscripcion) => {
-    setMostrarPendientes(false);
-    setPresetSuscripcion({
-      suscripcionId: suscripcion.id,
-      nombre: suscripcion.nombre,
-      monto: suscripcion.monto,
-      targetTipo: suscripcion.target_tipo,
-    });
-    setView("nuevoMovimiento");
-  };
+  const abrirPago = ({ tipo, id }) => setPago({ tipo, id });
 
-  // recordatorios_pendientes no trae target_tipo (no lo necesita para
-  // ordenar/mostrar) -- se busca la suscripción completa ya cargada por su id
-  // para reusar el mismo flujo de pago que el resto de la app.
-  const abrirPagoRecordatorio = (recordatorio) => {
-    const suscripcion = suscripciones.find((s) => String(s.id) === String(recordatorio.id));
-    if (suscripcion) abrirPagoSuscripcion(suscripcion);
-  };
+  const tarjetaPorPagar = pago?.tipo === "tarjeta" ? tarjetas.find((t) => t.id === pago.id) : null;
+  const suscripcionPorPagar = pago?.tipo === "suscripcion" ? suscripciones.find((s) => s.id === pago.id) : null;
 
   const screenVariants = {
     initial: { opacity: 0, x: 24 },
@@ -135,9 +122,11 @@ export default function MainApp({ session }) {
           min-height: 100vh; min-height: 100dvh; max-width: 480px; margin: 0 auto; position: relative;
           box-sizing: border-box;
           overflow-x: hidden;
+          overflow-x: clip; /* hidden rompe los encabezados fijos (position: sticky) */
           transition: background 0.2s ease, color 0.2s ease;
         }
         .app-root[data-theme="dark"] {
+          color-scheme: dark;
           --paper: #24211C; --paper-card: #2E2A23; --paper-line: #46413685;
           --ink: #E9E4D8; --ink-soft: #A69E8C;
           --credito: #E8927D; --credito-soft: #4A2A22;
@@ -220,6 +209,7 @@ export default function MainApp({ session }) {
         .tab-btn.active { color: var(--primary); font-weight: 700; }
         .fab-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
         .fab { width: 48px; height: 48px; border-radius: 9999px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; border: 4px solid var(--surface); cursor: pointer; margin-top: -32px; box-shadow: 0 4px 10px rgba(0,0,0,0.25); transition: transform 0.15s ease; }
+        .app-root[data-theme="dark"] .fab { color: #131B2E; }
         .fab:active { transform: scale(0.9); }
         .fab-label { font-family: Inter, sans-serif; font-size: 10px; font-weight: 500; color: var(--on-surface-variant); }
         .action-btn { width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 6px; border: 1px solid var(--paper-line); background: var(--paper); margin-bottom: 8px; cursor: pointer; font-family: Figtree; font-size: 15px; color: var(--ink); }
@@ -265,7 +255,7 @@ export default function MainApp({ session }) {
       {view === "nuevoMovimiento" ? (
         <motion.div key="nuevoMovimiento" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
         <NuevoMovimientoView
-          key={presetPagoTarjetaId || (presetSuscripcion ? `sus-${presetSuscripcion.suscripcionId}` : "default")}
+          key={presetPagoTarjetaId || "default"}
           cuentas={cuentas}
           tarjetas={tarjetas}
           categorias={categorias}
@@ -273,14 +263,10 @@ export default function MainApp({ session }) {
           commitMovimiento={commitMovimiento}
           commitPagoTarjeta={commitPagoTarjeta}
           presetTarjetaId={presetPagoTarjetaId}
-          presetSuscripcion={presetSuscripcion}
-          commitPagoSuscripcion={({ suscripcionId, categoriaId, targetId }) =>
-            confirmarCobro(suscripcionId, { categoriaId, targetId })
-          }
-          onBack={() => { setPresetPagoTarjetaId(null); setPresetSuscripcion(null); setView("inicio"); }}
+          onTransferir={() => setTransferencia({})}
+          onBack={() => { setPresetPagoTarjetaId(null); setView("inicio"); }}
           onSaved={async () => {
             setPresetPagoTarjetaId(null);
-            setPresetSuscripcion(null);
             await fetchAll();
             setView("inicio");
           }}
@@ -307,36 +293,13 @@ export default function MainApp({ session }) {
         <motion.div key="ajustes" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
         <AjustesView session={session} oscuro={oscuro} onToggleOscuro={toggleOscuro} onBack={() => setView("inicio")} />
         </motion.div>
-      ) : view === "nuevaCuenta" ? (
+      ) : view === "nuevaCuenta" || view === "nuevaMeta" ? (
         <motion.div key="nuevaCuenta" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
         <NuevaCuentaView
+          esMeta={view === "nuevaMeta"}
           session={session}
           addCuenta={addCuenta}
           onChange={fetchAll}
-          onBack={() => setView("cuentas")}
-        />
-        </motion.div>
-      ) : view === "suscripciones" ? (
-        <motion.div key="suscripciones" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
-        <SuscripcionesView
-          suscripciones={suscripciones}
-          cuentas={cuentas}
-          tarjetas={tarjetas}
-          categorias={categorias}
-          session={session}
-          addSuscripcion={addSuscripcion}
-          deleteSuscripcion={deleteSuscripcion}
-          onChange={fetchAll}
-          onPagar={abrirPagoSuscripcion}
-          onBack={() => setView(viewAntesSuscripciones)}
-        />
-        </motion.div>
-      ) : view === "recordatorios" ? (
-        <motion.div key="recordatorios" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
-        <RecordatoriosView
-          recordatorios={recordatorios}
-          onVerTarjeta={abrirDetalleTarjeta}
-          onPagar={abrirPagoRecordatorio}
           onBack={() => setView("cuentas")}
         />
         </motion.div>
@@ -354,6 +317,13 @@ export default function MainApp({ session }) {
             return ok;
           }}
           onRegistrada={fetchAll}
+          onPagar={(id) => setPago({ tipo: "tarjeta", id })}
+          onEliminar={async (id) => {
+            const ok = await deleteTarjeta(id);
+            if (!ok) return;
+            await fetchAll();
+            setView(viewAntesDetalle);
+          }}
           onVerHistorial={() => setView("historial")}
         />
         </motion.div>
@@ -387,11 +357,10 @@ export default function MainApp({ session }) {
                     onNavigateCuentas={() => setView("cuentas")}
                     comprasMsi={comprasMsi}
                     onAbrirEstados={abrirEstados}
-                    onAgregarRecordatorio={abrirSuscripciones}
+                    onAgregarRecordatorio={() => setAgregandoSuscripcion(true)}
                     onAbrirResumen={() => setView("resumen")}
                     onAbrirHistorial={() => setView("historial")}
-                    onPagarTarjeta={abrirPagoTarjeta}
-                    onPagarSuscripcion={abrirPagoRecordatorio}
+                    onPagar={abrirPago}
                   />
                 </motion.div>
               )}
@@ -413,20 +382,26 @@ export default function MainApp({ session }) {
               {view === "cuentas" && (
                 <motion.div key="tab-cuentas" variants={tabVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.18 }}>
                   <CuentasView
+                    tab={tabCuentas}
+                    onTab={setTabCuentas}
                     cuentas={cuentas}
                     tarjetas={tarjetas}
+                    movimientos={movimientos}
+                    comprasMsi={comprasMsi}
+                    suscripciones={suscripciones}
+                    recordatorios={recordatorios}
                     session={session}
-                    deleteCuenta={deleteCuenta}
                     addTarjeta={addTarjeta}
-                    deleteTarjeta={deleteTarjeta}
+                    deleteCuenta={deleteCuenta}
+                    updateMeta={updateMeta}
+                    deleteSuscripcion={deleteSuscripcion}
                     onChange={fetchAll}
                     onVerTarjeta={abrirDetalleTarjeta}
-                    onPagarTarjeta={abrirPagoTarjeta}
-                    suscripciones={suscripciones}
-                    onAbrirSuscripciones={abrirSuscripciones}
-                    recordatorios={recordatorios}
-                    onAbrirRecordatorios={() => setView("recordatorios")}
-                    onAbrirNuevaCuenta={() => setView("nuevaCuenta")}
+                    onPagar={abrirPago}
+                    onTransferir={setTransferencia}
+                    onNuevaCuenta={() => setView("nuevaCuenta")}
+                    onNuevaMeta={() => setView("nuevaMeta")}
+                    onNuevaSuscripcion={() => setAgregandoSuscripcion(true)}
                   />
                 </motion.div>
               )}
@@ -460,8 +435,49 @@ export default function MainApp({ session }) {
       {mostrarPendientes && pendientesSuscripciones.length > 0 && (
         <SuscripcionesPendientesModal
           pendientes={pendientesSuscripciones}
-          onPagar={abrirPagoSuscripcion}
+          onPagar={(s) => { setMostrarPendientes(false); abrirPago({ tipo: "suscripcion", id: s.id }); }}
           onClose={() => setMostrarPendientes(false)}
+        />
+      )}
+
+      {agregandoSuscripcion && (
+        <NuevaSuscripcionSheet
+          cuentas={cuentas}
+          tarjetas={tarjetas}
+          categorias={categorias}
+          session={session}
+          addSuscripcion={addSuscripcion}
+          onChange={fetchAll}
+          onClose={() => setAgregandoSuscripcion(false)}
+        />
+      )}
+
+      {transferencia && (
+        <TransferirSheet
+          cuentas={cuentas}
+          {...transferencia}
+          transferir={transferir}
+          onHecho={async () => {
+            await fetchAll();
+            if (view === "nuevoMovimiento") setView("inicio");
+          }}
+          onClose={() => setTransferencia(null)}
+        />
+      )}
+
+      {(tarjetaPorPagar || suscripcionPorPagar) && (
+        <PagarSheet
+          key={`${pago.tipo}-${pago.id}`}
+          tarjeta={tarjetaPorPagar}
+          suscripcion={suscripcionPorPagar}
+          cuentas={cuentas}
+          tarjetas={tarjetas}
+          movimientos={movimientos}
+          comprasMsi={comprasMsi}
+          commitPagoTarjeta={commitPagoTarjeta}
+          confirmarCobro={confirmarCobro}
+          onPagado={fetchAll}
+          onClose={() => setPago(null)}
         />
       )}
     </div>

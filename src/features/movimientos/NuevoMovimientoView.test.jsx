@@ -31,6 +31,19 @@ describe("NuevoMovimientoView", () => {
     expect(screen.getByTestId("tipo-card-ingreso_cuenta")).toBeInTheDocument();
   });
 
+  it("ofrece transferir solo si hay al menos dos cuentas", () => {
+    const onTransferir = vi.fn();
+    const vista = (lista) => (
+      <NuevoMovimientoView cuentas={lista} tarjetas={tarjetas} commitMovimiento={vi.fn()} onTransferir={onTransferir} onBack={vi.fn()} onSaved={vi.fn()} />
+    );
+    const { rerender } = render(vista(cuentas));
+    expect(screen.queryByTestId("nuevo-mov-transferir-button")).not.toBeInTheDocument();
+    rerender(vista([...cuentas, { id: 3, nombre: "Ahorro", saldo: 0 }]));
+    fireEvent.click(screen.getByTestId("nuevo-mov-transferir-button"));
+    expect(onTransferir).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("tipo-card-transferencia")).not.toBeInTheDocument();
+  });
+
   it("switches target list when selecting a cuenta-based type and commits the movimiento", () => {
     const commitMovimiento = vi.fn().mockResolvedValue(true);
     const onSaved = vi.fn();

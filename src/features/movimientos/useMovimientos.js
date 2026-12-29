@@ -52,7 +52,8 @@ export function useMovimientos() {
       return false;
     }
     const asignado = asignaciones.reduce((s, a) => s + (Number(a.monto) || 0), 0);
-    if (asignado > m) {
+    // En centavos: sumar decimales puede dar 0.30000000000000004 y rechazar un pago exacto.
+    if (Math.round(asignado * 100) > Math.round(m * 100)) {
       alert(`Lo asignado a compras a meses (${asignado}) no puede ser mayor al monto total del pago (${m})`);
       return false;
     }
@@ -70,5 +71,18 @@ export function useMovimientos() {
     return true;
   }, []);
 
-  return { movimientos, fetchMovimientos, commitMovimiento, deleteMovimiento, commitPagoTarjeta };
+  const transferir = useCallback(async ({ origenId, destinoId, monto }) => {
+    const { error } = await supabase.rpc("registrar_transferencia", {
+      p_origen_id: origenId,
+      p_destino_id: destinoId,
+      p_monto: monto,
+    });
+    if (error) {
+      alert("No se pudo transferir: " + error.message);
+      return false;
+    }
+    return true;
+  }, []);
+
+  return { movimientos, fetchMovimientos, commitMovimiento, deleteMovimiento, commitPagoTarjeta, transferir };
 }
