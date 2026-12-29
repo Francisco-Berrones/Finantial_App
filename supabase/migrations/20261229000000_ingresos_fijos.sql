@@ -17,7 +17,7 @@ create policy ingresos_fijos_propios on public.ingresos_fijos for all to authent
   with check (auth.uid() = user_id and exists (select 1 from public.cuentas c where c.id = cuenta_id and c.user_id = auth.uid()));
 revoke all on public.ingresos_fijos from anon;
 
-create function public.aplicar_ingresos_fijos(p_hoy date default (now() at time zone 'America/Mexico_City')::date)
+create function public.aplicar_ingresos_fijos(p_hoy date default (now() at time zone 'America/Monterrey')::date)
 returns int language plpgsql security definer set search_path to 'public' as $$
 declare
   v ingresos_fijos%rowtype;
@@ -32,7 +32,7 @@ begin
       update cuentas set saldo = saldo + v.monto where id = v.cuenta_id and user_id = v.user_id returning nombre into v_cuenta;
       if not found then exit; end if;
       insert into movimientos (user_id, tipo_accion, target_tipo, target_id, target_nombre, monto, nota, fecha)
-      values (v.user_id, 'ingreso_cuenta', 'cuenta', v.cuenta_id, v_cuenta, v.monto, v.nombre, (v_dia + time '00:10') at time zone 'America/Mexico_City');
+      values (v.user_id, 'ingreso_cuenta', 'cuenta', v.cuenta_id, v_cuenta, v.monto, v.nombre, (v_dia + time '20:00') at time zone 'America/Monterrey');
       update ingresos_fijos set ultimo_abono = v_dia where id = v.id;
       n := n + 1;
     end loop;
@@ -41,5 +41,5 @@ begin
 end $$;
 revoke all on function public.aplicar_ingresos_fijos(date) from public, anon, authenticated;
 
--- 6:10 UTC = 00:10 en el centro de México.
-select cron.schedule('aplicar_ingresos_fijos_diario', '10 6 * * *', 'select public.aplicar_ingresos_fijos();');
+-- 2:00 UTC = 20:00 del día anterior en Monterrey.
+select cron.schedule('aplicar_ingresos_fijos_diario', '0 2 * * *', 'select public.aplicar_ingresos_fijos();');
