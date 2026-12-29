@@ -1,0 +1,6 @@
+/* Fondo de la página, el mismo --bg de .app-root. Ver src/shared/tema.js.
+   Va en un archivo y no dentro de index.html: con un <style> ahí, el build de
+   Vite falla en Windows si la carpeta se abre como "c:" en minúscula. */
+html { background: #F7F9FB; transition: background 0.2s ease; }
+html[data-theme="dark"] { background: #101317; color-scheme: dark; }
+body { margin: 0; }

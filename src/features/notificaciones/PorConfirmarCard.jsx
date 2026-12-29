@@ -1,65 +1,73 @@
-import { useState } from "react";
-import { fmtDiaCorto, fmtHoraCorta } from "../../shared/format";
+import { useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { fmt, fmtDiaCorto } from "../../shared/format";
 import { etiquetaTarjeta } from "../estados/estadosDeCuenta";
+import CompraSheet from "./CompraSheet";
+import { faltaEnCompra, nombreCompra } from "./compras";
 
-function Compra({ compra, tarjetas, onConfirmar, onDescartar }) {
-  const [monto, setMonto] = useState(compra.monto ? String(compra.monto) : "");
-  const [nota, setNota] = useState(compra.comercio || "");
-  const [tarjetaId, setTarjetaId] = useState(compra.tarjeta_id || "");
-  const [meses, setMeses] = useState(compra.meses ? String(compra.meses) : "");
+function Fila({ compra, tarjetas, onAbrir, onConfirmar }) {
   const [guardando, setGuardando] = useState(false);
-  const montoNumero = Number(monto);
-  const listo = montoNumero > 0 && tarjetaId && !guardando;
+  const enCurso = useRef(false);
+  const tarjeta = tarjetas.find((t) => t.id === compra.tarjeta_id);
+  const falta = faltaEnCompra(compra, tarjeta);
+  const nombre = nombreCompra(compra);
 
-  const ejecutar = async (accion) => {
+  const registrar = async () => {
+    if (enCurso.current) return;
+    enCurso.current = true;
     setGuardando(true);
-    await accion();
-    setGuardando(false);
+    try {
+      await onConfirmar(compra.id, { tarjetaId: tarjeta.id, monto: Number(compra.monto), nota: compra.comercio || "", meses: compra.meses || 1 });
+    } finally {
+      enCurso.current = false;
+      setGuardando(false);
+    }
   };
 
   return (
-    <div className="pc-compra" data-testid={`por-confirmar-${compra.id}`}>
-      <p className="pc-origen">{fmtDiaCorto(compra.recibida)}, {fmtHoraCorta(compra.recibida)} · {compra.banco}</p>
-      <p className="pc-texto">{compra.texto}</p>
-      <div className="pc-campos">
-        <label className="pc-ancho">Comercio<input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
-        <label>Monto en pesos<input inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
-        <label>Meses<input inputMode="numeric" placeholder="1" value={meses} onChange={(e) => setMeses(e.target.value.replace(/[^0-9]/g, ""))} /></label>
-        <label className="pc-ancho">Tarjeta
-          <select value={tarjetaId} onChange={(e) => setTarjetaId(e.target.value)}>
-            <option value="">Elige una tarjeta</option>
-            {tarjetas.map((t) => <option key={t.id} value={t.id}>{etiquetaTarjeta(t, tarjetas)}</option>)}
-          </select>
-        </label>
-      </div>
-      <div className="pc-botones">
-        <button disabled={guardando} onClick={() => ejecutar(() => onDescartar(compra.id))}>Descartar</button>
-        <button className="pc-principal" disabled={!listo} onClick={() => ejecutar(() => onConfirmar(compra.id, { tarjetaId, monto: montoNumero, nota, meses: Number(meses) || 1 }))}>Registrar compra</button>
-      </div>
+    <div className="pc-fila" data-testid={`por-confirmar-${compra.id}`}>
+      <button type="button" className="pc-info" aria-label={`Revisar ${nombre}`} data-testid={`por-confirmar-abrir-${compra.id}`} onClick={onAbrir}>
+        <span className="pc-nombre"><span>{nombre}</span><ChevronRight size={16} /></span>
+        <span className="pc-sub">
+          {Number(compra.monto) > 0 && <span className="mono">{fmt(compra.monto)}{compra.meses > 1 && ` a ${compra.meses} meses`}</span>}
+          {falta ? <span className="pc-falta">{falta}</span> : <span>{etiquetaTarjeta(tarjeta, tarjetas)} · {fmtDiaCorto(compra.recibida)}</span>}
+        </span>
+      </button>
+      {falta ? (
+        <button type="button" className="pc-boton" aria-label={`Completar ${nombre}`} data-testid={`por-confirmar-completar-${compra.id}`} onClick={onAbrir}>Completar</button>
+      ) : (
+        <button type="button" className="pc-boton pc-principal" aria-label={`Registrar ${nombre}`} data-testid={`por-confirmar-registrar-${compra.id}`} disabled={guardando} onClick={registrar}>Registrar</button>
+      )}
     </div>
   );
 }
 
 export default function PorConfirmarCard({ compras, tarjetas, onConfirmar, onDescartar }) {
+  const [abiertaId, setAbiertaId] = useState(null);
+  const abierta = compras.find((c) => c.id === abiertaId);
+
   if (compras.length === 0) return null;
   return (
     <section>
       <style>{`
-        .pc-compra { background: var(--surface); border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(13,28,47,0.04); }
-        .pc-compra:last-child { margin-bottom: 20px; }
-        .pc-origen { margin: 0; font-size: 13px; color: var(--on-surface-variant); }
-        .pc-texto { margin: 4px 0 12px; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
-        .pc-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .pc-ancho { grid-column: 1 / -1; }
-        .pc-campos label { font-size: 13px; color: var(--on-surface-variant); min-width: 0; }
-        .pc-campos input, .pc-campos select { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--surface-low); color: var(--on-surface); font-family: inherit; font-size: 16px; }
-        .pc-botones { display: flex; gap: 16px; margin-top: 14px; }
-        .pc-botones button { flex: 1; min-height: 44px; border-radius: 9999px; border: 1px solid var(--outline-variant); background: none; color: var(--on-surface); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-        .pc-botones .pc-principal { flex: 2; border: none; background: var(--primary); color: var(--on-primary); }
-        .pc-botones button:disabled { opacity: 0.5; cursor: default; }
+        .pc-card { background: var(--surface); border-radius: 12px; padding: 2px 16px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(13,28,47,0.04); }
+        .pc-fila { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; }
+        .pc-fila + .pc-fila { border-top: 1px solid var(--surface-hi); }
+        .pc-info { flex: 1; min-width: 0; min-height: 72px; padding: 10px 0; border: none; background: none; color: var(--on-surface); font-family: inherit; text-align: left; cursor: pointer; }
+        .pc-nombre { display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; }
+        .pc-nombre span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pc-nombre svg { flex-shrink: 0; color: var(--on-surface-variant); }
+        .pc-sub { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: 14px; color: var(--on-surface-variant); }
+        .pc-falta { color: var(--expense); font-weight: 600; }
+        .pc-boton { flex-shrink: 0; min-height: 44px; padding: 0 16px; border: 1px solid var(--outline-variant); border-radius: 9999px; background: none; color: var(--on-surface); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .pc-principal { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+        .pc-boton:disabled { opacity: 0.5; cursor: default; }
       `}</style>
       <div className="inicio-section-head"><h2 className="inicio-section-titulo">Compras por confirmar</h2></div>
-      {compras.map((c) => <Compra key={c.id} compra={c} tarjetas={tarjetas} onConfirmar={onConfirmar} onDescartar={onDescartar} />)}
+      <div className="pc-card">
+        {compras.map((c) => <Fila key={c.id} compra={c} tarjetas={tarjetas} onAbrir={() => setAbiertaId(c.id)} onConfirmar={onConfirmar} />)}
+      </div>
+      {abierta && <CompraSheet key={abierta.id} compra={abierta} tarjetas={tarjetas} onConfirmar={onConfirmar} onDescartar={onDescartar} onClose={() => setAbiertaId(null)} />}
     </section>
   );
 }

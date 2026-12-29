@@ -10,11 +10,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Mi cartera" />
     <meta name="theme-color" content="#F7F9FB" />
-    <style>
-      html { background: #F7F9FB; transition: background 0.2s ease; }
-      html[data-theme="dark"] { background: #101317; color-scheme: dark; }
-      body { margin: 0; }
-    </style>
+    <link rel="stylesheet" href="/src/fondo.css" />
     <script>
       // Antes de pintar, para que en modo oscuro no se vea un destello blanco. Ver src/shared/tema.js
       if (localStorage.getItem("fintrack-modo-oscuro") === "1") {
