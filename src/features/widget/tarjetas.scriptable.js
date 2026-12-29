@@ -1,61 +1,4 @@
-// Mis Tarjetas: widget para la app Scriptable. Lee el resumen de tus tarjetas (solo lectura).
-// La primera vez, ejecútalo dentro de Scriptable y pega tu llave: se guarda en el llavero del iPhone.
-const BASE = "__URL__", CLAVE_PUBLICA = "__APIKEY__", APP = "__APP__";
-const LLAVE = "mis-tarjetas-llave";
-
-const C = (claro, oscuro) => Color.dynamic(new Color(claro), new Color(oscuro));
-const FONDO = C("#FFFFFF", "#1C1C1E"), CUADRO = C("#F0F2F2", "#2C2C2E"), TINTA = C("#1A1A1A", "#F2F2F2"), GRIS = C("#565B5B", "#B4B8B8"), PISTA = C("#D5DADA", "#48484A");
-const VERDE = C("#0F5F59", "#5CC4B8"), VERDE_CLARO = C("#87AFAC", "#3D7772"), ROJO = C("#8A3324", "#F59A85"), ROJO_CLARO = C("#C49991", "#906358");
-const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const pesos = (n) => (n < 0 ? "-$" : "$") + String(Math.abs(Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+$)/g, ",");
-const dia = (iso) => (iso ? Number(iso.slice(8, 10)) + " " + MES[Number(iso.slice(5, 7)) - 1] : "");
-const hoyISO = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };
-const momento = (iso) => { const d = new Date(iso); return d.getDate() + " " + MES[d.getMonth()] + ", " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
-
-const archivos = FileManager.local();
-const copia = archivos.joinPath(archivos.documentsDirectory(), "mis-tarjetas.json");
-
-async function pedirLlave() {
-  const a = new Alert();
-  a.title = "Mis Tarjetas";
-  a.message = "Pega la llave que creaste en Ajustes de tu app.";
-  a.addSecureTextField("Llave");
-  a.addAction("Guardar");
-  a.addCancelAction("Cancelar");
-  if ((await a.presentAlert()) === -1) return false;
-  const v = a.textFieldValue(0).trim();
-  if (!v) return false;
-  Keychain.set(LLAVE, v);
-  return true;
-}
-
-async function pedirDatos() {
-  const r = new Request(BASE + "/rest/v1/rpc/resumen_tarjetas");
-  r.method = "POST";
-  r.timeoutInterval = 15;
-  r.headers = { apikey: CLAVE_PUBLICA, "Content-Type": "application/json" };
-  r.body = JSON.stringify({ p_llave: Keychain.get(LLAVE) });
-  return r.loadJSON();
-}
-
-// Devuelve { datos, viejo } o { aviso }. Sin conexión usa la última copia guardada.
-async function leer() {
-  if (!Keychain.contains(LLAVE)) return { aviso: "Abre Scriptable y ejecuta este script" };
-  try {
-    const d = await pedirDatos();
-    if (d && d.error === "llave_invalida") {
-      if (archivos.fileExists(copia)) archivos.remove(copia);
-      return { aviso: "Llave no válida. Crea otra en Ajustes", invalida: true };
-    }
-    if (!d || !Array.isArray(d.tarjetas)) throw new Error("Respuesta inesperada");
-    archivos.writeString(copia, JSON.stringify(d));
-    return { datos: d, viejo: false };
-  } catch (e) {
-    if (archivos.fileExists(copia)) return { datos: JSON.parse(archivos.readString(copia)), viejo: true };
-    return { aviso: "Sin conexión" };
-  }
-}
-
+// Mis Tarjetas: cuánto llevas y cuánto te queda en cada tarjeta.
 function preparar(d) {
   const cards = d.tarjetas.map((t) => ({ nombre: t.nombre === "NU" ? "Nu" : t.nombre, limite: Number(t.limite) || 0, usado: Number(t.usado) || 0, pagar: Number(t.pagar) || 0, vence: t.vence }));
   const suma = (k) => cards.reduce((s, c) => s + c[k], 0);
@@ -63,17 +6,6 @@ function preparar(d) {
   return { cards, todas, semana: Number(d.semana) || 0, at: d.at };
 }
 const llena = (c) => !c.total && c.limite > 0 && c.usado / c.limite >= 0.9;
-
-function texto(en, s, tam, color = TINTA, peso = "regular") {
-  const t = en.addText(String(s));
-  t.font = { regular: Font.systemFont, semi: Font.semiboldSystemFont, bold: Font.boldSystemFont }[peso](tam);
-  t.textColor = color;
-  t.lineLimit = 1;
-  t.minimumScaleFactor = 0.7;
-  return t;
-}
-function fila(en) { const s = en.addStack(); s.layoutHorizontally(); s.centerAlignContent(); return s; }
-function parejas(en, izq, der) { const f = fila(en); izq(f); f.addSpacer(); der(f); return f; }
 
 // Fuerte: lo de este periodo. Claro: lo que queda a meses.
 function barra(en, c, ancho, alto = 6) {
@@ -152,28 +84,11 @@ function bloqueo(w, x) {
   t("Quedan " + pesos(x.todas.limite - x.todas.usado), Font.systemFont(14));
 }
 
-async function crear(familia) {
-  const r = await leer(), w = new ListWidget();
-  const enBloqueo = familia.startsWith("accessory");
-  if (!enBloqueo) { w.backgroundColor = FONDO; w.setPadding(16, 20, 16, 20); }
-  if (APP) w.url = APP;
-  // Es lo más pronto que se le pide a iOS; el momento exacto lo decide el iPhone.
-  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
-  if (!r.datos) { texto(w, "Mis tarjetas", 15, enBloqueo ? Color.white() : TINTA, "semi"); w.addSpacer(4); const t = texto(w, r.aviso, 13, enBloqueo ? Color.white() : GRIS); t.lineLimit = 3; return { w, r }; }
-  const x = preparar(r.datos);
-  if (enBloqueo) bloqueo(w, x);
-  else if (familia === "small") chico(w, x, r.viejo);
-  else if (familia === "medium") mediano(w, x, r.viejo);
-  else grande(w, x, r.viejo);
-  return { w, r };
-}
-
-if (config.runsInWidget) {
-  Script.setWidget((await crear(config.widgetFamily || "medium")).w);
-} else {
-  let listo = Keychain.contains(LLAVE) || (await pedirLlave());
-  let { w, r } = await crear("large");
-  if (listo && r.invalida && (await pedirLlave())) ({ w, r } = await crear("large"));
-  await w.presentLarge();
-}
-Script.complete();
+Object.assign(W, {
+  titulo: "Mis Tarjetas", rpc: "resumen_tarjetas", lista: "tarjetas", copia: "mis-tarjetas.json",
+  dibujar(w, d, familia, viejo) {
+    const x = preparar(d);
+    ({ bloqueo, small: chico, medium: mediano }[familia] || grande)(w, x, viejo);
+  },
+});
+await arrancar();
