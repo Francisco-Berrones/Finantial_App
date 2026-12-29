@@ -53,7 +53,7 @@ export default function PorConfirmarCard({ compras, tarjetas, onConfirmar, onDes
         .pc-ancho { grid-column: 1 / -1; }
         .pc-campos label { font-size: 13px; color: var(--on-surface-variant); min-width: 0; }
         .pc-campos input, .pc-campos select { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--surface-low); color: var(--on-surface); font-family: inherit; font-size: 16px; }
-        .pc-botones { display: flex; gap: 10px; margin-top: 14px; }
+        .pc-botones { display: flex; gap: 16px; margin-top: 14px; }
         .pc-botones button { flex: 1; min-height: 44px; border-radius: 9999px; border: 1px solid var(--outline-variant); background: none; color: var(--on-surface); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
         .pc-botones .pc-principal { flex: 2; border: none; background: var(--primary); color: var(--on-primary); }
         .pc-botones button:disabled { opacity: 0.5; cursor: default; }
