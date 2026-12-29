@@ -9,6 +9,8 @@ const FONDO = C("#FFFFFF", "#1C1C1E"), CUADRO = C("#F0F2F2", "#2C2C2E"), TINTA =
 const VERDE = C("#0F5F59", "#5CC4B8"), VERDE_CLARO = C("#87AFAC", "#3D7772"), ROJO = C("#8A3324", "#F59A85"), ROJO_CLARO = C("#C49991", "#906358");
 const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const pesos = (n) => (n < 0 ? "-$" : "$") + String(Math.abs(Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+$)/g, ",");
+const centavos = (n) => { const v = Math.abs(Number(n) || 0), c = Math.round((v % 1) * 100); return c && c < 100 ? pesos(Math.floor(v)) + "." + String(c).padStart(2, "0") : pesos(v); };
+const DIA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const dia = (iso) => (iso ? Number(iso.slice(8, 10)) + " " + MES[Number(iso.slice(5, 7)) - 1] : "");
 const hoyISO = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };
 const momento = (iso) => { const d = new Date(iso); return d.getDate() + " " + MES[d.getMonth()] + ", " + d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
@@ -68,6 +70,28 @@ function texto(en, s, tam, color = TINTA, peso = "regular") {
 }
 function fila(en) { const s = en.addStack(); s.layoutHorizontally(); s.centerAlignContent(); return s; }
 function parejas(en, izq, der) { const f = fila(en); izq(f); f.addSpacer(); der(f); return f; }
+
+function icono(en, nombre, color, ancho = 20) {
+  const i = en.addImage(SFSymbol.named(nombre).image);
+  i.imageSize = new Size(ancho, 16);
+  i.applyFittingContentMode();
+  i.tintColor = color;
+}
+// Recuadro con un dato grande a la izquierda y texto a la derecha.
+function cuadro(w, rotulo, valor, color, derecha) {
+  const k = fila(w);
+  k.backgroundColor = CUADRO;
+  k.cornerRadius = 12;
+  k.setPadding(8, 12, 8, 12);
+  const a = k.addStack();
+  a.layoutVertically();
+  texto(a, rotulo, 15, GRIS);
+  texto(a, valor, 28, color, "bold");
+  k.addSpacer();
+  const b = k.addStack();
+  b.layoutVertically();
+  derecha.forEach((s, i) => { if (i) b.addSpacer(3); const f = fila(b); f.addSpacer(); texto(f, s, 13, GRIS); });
+}
 
 async function crear(familia) {
   const r = await leer(), w = new ListWidget();

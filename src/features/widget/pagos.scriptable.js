@@ -1,5 +1,4 @@
 // Mis Pagos: lo que toca pagar esta semana (lunes a domingo) y lo que sigue.
-const DIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const aFecha = (iso) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 const banco = (s) => (s === "NU" ? "Nu" : s);
 
@@ -13,7 +12,7 @@ function prepararPagos(d) {
   const semana = pagos.filter((p) => p.toca);
   return { pagos, semana, total: semana.reduce((s, p) => s + p.monto, 0), at: d.at };
 }
-const cuando = (p) => (p.dias < 0 ? "Atrasado" : p.dias === 0 ? "Hoy" : p.dias === 1 ? "Mañana" : DIA[p.f.getDay()] + " " + p.f.getDate() + " " + MES[p.f.getMonth()]);
+const cuando = (p) => (p.dias < 0 ? "Atrasado" : p.dias === 0 ? "Hoy" : p.dias === 1 ? "Mañana" : DIA[p.f.getDay()].toLowerCase() + " " + p.f.getDate() + " " + MES[p.f.getMonth()]);
 const tono = (p) => (p.dias <= 0 ? ROJO : p.toca ? VERDE : GRIS);
 const cuanto = (p) => (p.est ? "~" : "") + pesos(p.monto);
 
@@ -50,18 +49,25 @@ function medianoPagos(w, x, viejo) {
   });
 }
 
-function grandePagos(w, x, viejo) {
-  cabecera(w, x, viejo);
-  texto(w, pesos(x.total), 28, TINTA, "bold");
+function grandePagos(w, x, viejo, caben = 5) {
+  if (caben > 5) {
+    parejas(w, (f) => texto(f, "Mis pagos", 17, TINTA, "semi"), (f) => texto(f, (viejo ? "Sin conexión · " : "") + momento(x.at), 13, GRIS));
+    w.addSpacer(8);
+    cuadro(w, "Por pagar esta semana", pesos(x.total), TINTA, [x.semana.length === 1 ? "1 pago" : x.semana.length + " pagos"]);
+    w.addSpacer(4);
+  } else {
+    cabecera(w, x, viejo);
+    texto(w, pesos(x.total), 28, TINTA, "bold");
+  }
   const filas = (lista) => lista.forEach((p) => {
     w.addSpacer(7);
     parejas(w, (f) => texto(f, p.nombre, 15, TINTA, "semi"), (f) => texto(f, cuanto(p), 15, TINTA, "semi"));
     parejas(w, (f) => texto(f, cuando(p), 13, tono(p)), (f) => texto(f, p.con ? "Se carga a " + p.con : p.est ? "Aún no corta" : p.dias > 1 ? "En " + p.dias + " días" : "", 13, GRIS));
   });
-  const deSemana = x.semana.slice(0, 5), sobran = x.semana.length - deSemana.length;
+  const deSemana = x.semana.slice(0, caben), sobran = x.semana.length - deSemana.length;
   if (!deSemana.length) texto(w, "Nada por pagar", 13, GRIS);
   filas(deSemana);
-  const luego = x.pagos.filter((p) => !p.toca).slice(0, 5 - deSemana.length);
+  const luego = x.pagos.filter((p) => !p.toca).slice(0, caben - deSemana.length);
   if (luego.length) { w.addSpacer(9); texto(w, "Después", 13, GRIS, "semi"); filas(luego); }
   w.addSpacer();
   if (sobran > 0) texto(w, "Y " + sobran + " más esta semana", 13, GRIS);
@@ -78,7 +84,7 @@ Object.assign(W, {
   titulo: "Mis Pagos", rpc: "proximos_pagos", lista: "pagos", copia: "mis-pagos.json",
   dibujar(w, d, familia, viejo) {
     const x = prepararPagos(d);
-    ({ bloqueo: bloqueoPagos, small: chicoPagos, medium: medianoPagos }[familia] || grandePagos)(w, x, viejo);
+    ({ bloqueo: bloqueoPagos, small: chicoPagos, medium: medianoPagos, extraLarge: (a, b, c) => grandePagos(a, b, c, 9) }[familia] || grandePagos)(w, x, viejo);
   },
 });
 await arrancar();

@@ -20,12 +20,16 @@ function prepararPulso(d) {
   const semanas = d.semanas.map((s) => {
     const lunes = aDia(s.lunes), suyos = pagos.filter((p) => p.dia >= lunes && p.dia <= lunes + 6);
     const x = { lunes, antes, sueldo: s.sueldo, fondo: s.fondo, apartas: s.apartas.reduce((t, a) => t + a.monto, 0), conceptos: s.apartas.map((a) => a.que).join(" · "), pagos: suyos.filter((p) => !p.apartado) };
+    x.total = suyos.reduce((t, p) => t + p.monto, 0); // con lo ya apartado, como la renta
     x.pagas = x.pagos.reduce((t, p) => t + p.monto, 0);
     x.queda = antes = Math.floor(antes + x.sueldo + x.fondo - x.apartas - x.pagas + 0.001);
     return x;
   });
   const i = semanas.findIndex((s) => hoy >= s.lunes && hoy <= s.lunes + 6);
-  return { s: semanas[i], luego: i < 0 ? [] : semanas.slice(i + 1), at: d.at };
+  const lunes = i < 0 ? hoy : semanas[i].lunes, dom = lunes + 6;
+  const cortes = (d.cortes || []).map((c) => ({ que: c.que, dia: aDia(c.dia), corte: true })).filter((c) => c.dia >= hoy && c.dia <= dom);
+  const lista = [...pagos.filter((p) => p.dia >= lunes && p.dia <= dom), ...cortes].sort((a, b) => a.dia - b.dia).concat(pagos.filter((p) => p.dia > dom && !p.hecho));
+  return { hoy, lista, s: semanas[i], luego: i < 0 ? [] : semanas.slice(i + 1), at: d.at };
 }
 const rotulo = (s) => (s.queda < 0 ? "Te faltan" : "Te quedan");
 const rango = (s) => corta(s.lunes) + " a " + corta(s.lunes + 6);
@@ -58,20 +62,58 @@ function medianoPulso(w, { s, at }, viejo) {
   });
 }
 
-function grandePulso(w, { s, luego, at }, viejo) {
-  parejas(w, (f) => texto(f, rotulo(s) + " esta semana", 15, TINTA, "semi"), (f) => texto(f, viejo ? "Al " + momento(at) : rango(s), 13, GRIS));
-  texto(w, pesos(Math.abs(s.queda)), 28, s.queda < 0 ? ROJO : TINTA, "bold");
-  let filas = 0;
-  const renglon = (a, b, color = TINTA) => { filas++; w.addSpacer(6); parejas(w, (f) => texto(f, a, 15, color), (f) => texto(f, b, 15, color, "semi")); };
-  if (s.antes) renglon("Quedó de antes", pesos(s.antes), s.antes < 0 ? ROJO : TINTA);
-  renglon("Sueldo", pesos(s.sueldo));
-  if (s.fondo) renglon("Saca del fondo", pesos(s.fondo), VERDE);
-  renglon("Aparta: " + s.conceptos, "-" + pesos(s.apartas));
-  s.pagos.slice(0, 3).forEach((p) => renglon((p.hecho ? "Pagado: " : "Paga: ") + p.que + ", " + corta(p.dia), (p.est ? "~" : "") + "-" + pesos(p.monto), p.hecho ? GRIS : TINTA));
-  if (!s.pagos.length) renglon("Otros pagos", "Ninguno", GRIS);
+const fechaLarga = (n) => { const h = aDia(hoyISO()); return n === h ? "Hoy" : n === h + 1 ? "Mañana" : DIA[new Date(n * 86400000).getUTCDay()] + " " + corta(n); };
+
+// Pagos por semana. Fuerte: la semana actual.
+function grafica(w, semanas) {
+  const tope = Math.max(1, ...semanas.map((s) => s.total)), g = w.addStack();
+  g.layoutHorizontally();
+  g.bottomAlignContent();
+  semanas.forEach((s, i) => {
+    if (i) g.addSpacer();
+    const c = g.addStack();
+    c.layoutVertically();
+    c.centerAlignContent();
+    c.size = new Size(46, 0);
+    const centro = (pinta) => { const f = fila(c); f.addSpacer(); pinta(f); f.addSpacer(); };
+    centro((f) => texto(f, s.total >= 1000 ? "$" + (s.total / 1000).toFixed(1) + "k" : pesos(s.total), 11, i ? GRIS : TINTA, i ? "regular" : "semi"));
+    c.addSpacer(3);
+    centro((f) => { const b = f.addStack(); b.size = new Size(26, Math.max(3, Math.round((s.total / tope) * 64))); b.cornerRadius = 3; b.backgroundColor = i ? VERDE_CLARO : VERDE; });
+    c.addSpacer(4);
+    centro((f) => texto(f, corta(s.lunes), 11, GRIS));
+  });
+}
+
+function grandePulso(w, x, viejo, extra = false) {
+  const { s, luego, at } = x;
+  parejas(w, (f) => texto(f, "Pulso semanal", 17, TINTA, "semi"), (f) => texto(f, viejo ? "Al " + momento(at) : rango(s), 13, GRIS));
+  w.addSpacer(8);
+  cuadro(w, rotulo(s) + " esta semana", pesos(Math.abs(s.queda)), s.queda < 0 ? ROJO : TINTA, ["Tienes " + pesos(s.antes + s.sueldo + s.fondo), "Apartas " + pesos(s.apartas), "Pagas " + pesos(s.pagas)]);
+  w.addSpacer(10);
+  texto(w, "Pagos y cortes", 15, TINTA, "semi");
+  if (s.fondo) renglonPulso(w, extra, "arrow.down.circle", "Saca del fondo", pesos(s.fondo), VERDE);
+  x.lista.slice(0, (extra ? 7 : 6) - (s.fondo ? 1 : 0)).forEach((p) => {
+    const tarde = !p.corte && !p.hecho && p.dia < x.hoy, urge = !p.corte && !p.hecho && !tarde && p.dia <= x.hoy + 1;
+    renglonPulso(w, extra, p.hecho ? "checkmark.circle.fill" : p.corte ? "scissors" : "banknote", fechaLarga(p.dia) + " · " + (p.corte ? "Corta " : "") + p.que + (p.est ? " (est.)" : ""),
+      p.corte ? "Corte" : p.hecho ? "Pagado" : tarde ? "¿Pagado?" : centavos(p.monto), p.hecho ? VERDE : tarde || urge ? ROJO : p.corte ? GRIS : null);
+  });
   w.addSpacer();
-  if (luego.length) parejas(w, (f) => texto(f, "Próximas semanas", 13, GRIS, "semi"), (f) => texto(f, "Quedan", 13, GRIS));
-  luego.slice(0, filas > 5 ? 3 : 4).forEach((x) => renglon(corta(x.lunes) + (x.pagos.length ? ": " + x.pagos.map((p) => p.que).join(", ") : ""), pesos(x.queda), x.queda < 0 ? ROJO : TINTA));
+  if (!extra) return;
+  texto(w, "Pagos por semana", 15, TINTA, "semi");
+  w.addSpacer(4);
+  grafica(w, [s, ...luego].slice(0, 6));
+  const mal = luego.find((l) => l.queda < 0);
+  if (mal) { w.addSpacer(8); const f = fila(w); icono(f, "exclamationmark.triangle", ROJO); f.addSpacer(8); texto(f, "Semana del " + corta(mal.lunes) + ": faltan " + pesos(-mal.queda), 13, ROJO); }
+}
+
+function renglonPulso(w, extra, simbolo, que, valor, color) {
+  w.addSpacer(extra ? 13 : 9);
+  const f = fila(w);
+  icono(f, simbolo, color || GRIS);
+  f.addSpacer(8);
+  texto(f, que, 13, color === ROJO ? ROJO : TINTA);
+  f.addSpacer();
+  texto(f, valor, 13, color || TINTA, color === GRIS ? "regular" : "semi");
 }
 
 function bloqueoPulso(w, { s }) {
@@ -86,7 +128,7 @@ Object.assign(W, {
   dibujar(w, d, familia, viejo) {
     const x = prepararPulso(d);
     if (!x.s) { texto(w, "Pulso Semanal", 15, familia === "bloqueo" ? Color.white() : TINTA, "semi"); texto(w, "Falta el plan de esta semana", 13, familia === "bloqueo" ? Color.white() : GRIS).lineLimit = 2; return; }
-    ({ bloqueo: bloqueoPulso, small: chicoPulso, medium: medianoPulso }[familia] || grandePulso)(w, x, viejo);
+    ({ bloqueo: bloqueoPulso, small: chicoPulso, medium: medianoPulso, extraLarge: (a, b, c) => grandePulso(a, b, c, true) }[familia] || grandePulso)(w, x, viejo);
   },
 });
 await arrancar();

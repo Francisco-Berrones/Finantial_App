@@ -77,6 +77,23 @@ function grande(w, x, viejo) {
   });
 }
 
+function extra(w, x, viejo) {
+  parejas(w, (f) => texto(f, "Mis tarjetas", 17, TINTA, "semi"), (f) => texto(f, (viejo ? "Sin conexión · " : "") + momento(x.at), 13, GRIS));
+  w.addSpacer(8);
+  cuadro(w, "Llevas en total", pesos(x.todas.pagar), TINTA, ["Quedan " + pesos(x.todas.limite - x.todas.usado), "Esta semana " + pesos(x.semana)]);
+  x.cards.slice(0, 4).forEach((c) => {
+    const meses = c.usado - c.pagar;
+    w.addSpacer();
+    parejas(w, (f) => texto(f, c.nombre, 17, TINTA, "semi"), (f) => texto(f, pesos(c.pagar), 20, TINTA, "bold"));
+    w.addSpacer(2);
+    parejas(w, (f) => texto(f, vence(c), 13, GRIS), (f) => texto(f, meses >= 1 ? "A meses " + pesos(meses) : "Sin meses", 13, GRIS));
+    w.addSpacer(6);
+    barra(w, c, 302, 8);
+    w.addSpacer(5);
+    parejas(w, (f) => texto(f, "Quedan " + pesos(c.limite - c.usado), 13, llena(c) ? ROJO : GRIS), (f) => texto(f, "de " + pesos(c.limite), 13, GRIS));
+  });
+}
+
 function bloqueo(w, x) {
   const t = (s, f) => { const k = w.addText(s); k.font = f; k.lineLimit = 1; k.minimumScaleFactor = 0.7; };
   t("Mis tarjetas", Font.semiboldSystemFont(14));
@@ -88,7 +105,7 @@ Object.assign(W, {
   titulo: "Mis Tarjetas", rpc: "resumen_tarjetas", lista: "tarjetas", copia: "mis-tarjetas.json",
   dibujar(w, d, familia, viejo) {
     const x = preparar(d);
-    ({ bloqueo, small: chico, medium: mediano }[familia] || grande)(w, x, viejo);
+    ({ bloqueo, small: chico, medium: mediano, extraLarge: extra }[familia] || grande)(w, x, viejo);
   },
 });
 await arrancar();
