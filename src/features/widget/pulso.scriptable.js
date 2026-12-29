@@ -1,4 +1,5 @@
 // Pulso Semanal: lo que entra, apartas, pagas y te queda cada semana. El plan se cruza con los montos y pagos reales de la app.
+const AMBAR = C("#7A5200", "#F0BC5E");
 const aDia = (iso) => Math.round(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86400000);
 const corta = (n) => dia(new Date(n * 86400000).toISOString());
 
@@ -19,7 +20,7 @@ function prepararPulso(d) {
   let antes = 0;
   const semanas = d.semanas.map((s) => {
     const lunes = aDia(s.lunes), suyos = pagos.filter((p) => p.dia >= lunes && p.dia <= lunes + 6);
-    const x = { lunes, antes, sueldo: s.sueldo, fondo: s.fondo, apartas: s.apartas.reduce((t, a) => t + a.monto, 0), conceptos: s.apartas.map((a) => a.que).join(" · "), pagos: suyos.filter((p) => !p.apartado) };
+    const x = { lunes, suyos, antes, sueldo: s.sueldo, fondo: s.fondo, apartas: s.apartas.reduce((t, a) => t + a.monto, 0), conceptos: s.apartas.map((a) => a.que).join(" · "), pagos: suyos.filter((p) => !p.apartado) };
     x.total = suyos.reduce((t, p) => t + p.monto, 0); // con lo ya apartado, como la renta
     x.pagas = x.pagos.reduce((t, p) => t + p.monto, 0);
     x.queda = antes = Math.floor(antes + x.sueldo + x.fondo - x.apartas - x.pagas + 0.001);
@@ -29,7 +30,9 @@ function prepararPulso(d) {
   const lunes = i < 0 ? hoy : semanas[i].lunes, dom = lunes + 6;
   const cortes = (d.cortes || []).map((c) => ({ que: c.que, dia: aDia(c.dia), corte: true })).filter((c) => c.dia >= hoy && c.dia <= dom);
   const lista = [...pagos.filter((p) => p.dia >= lunes && p.dia <= dom), ...cortes].sort((a, b) => a.dia - b.dia).concat(pagos.filter((p) => p.dia > dom && !p.hecho));
-  return { hoy, lista, s: semanas[i], luego: i < 0 ? [] : semanas.slice(i + 1), at: d.at };
+  // El aviso de un dato que falta se quita cuando la app ya tiene el corte de esa tarjeta.
+  const listo = d.vivos.some((v) => !v.con && !v.est && (d.falta || "").toLowerCase().includes(v.nombre.toLowerCase()));
+  return { hoy, lista, falta: listo ? "" : d.falta, s: semanas[i], luego: i < 0 ? [] : semanas.slice(i + 1), at: d.at };
 }
 const rotulo = (s) => (s.queda < 0 ? "Te faltan" : "Te quedan");
 const rango = (s) => corta(s.lunes) + " a " + corta(s.lunes + 6);
@@ -64,31 +67,54 @@ function medianoPulso(w, { s, at }, viejo) {
 
 const fechaLarga = (n) => { const h = aDia(hoyISO()); return n === h ? "Hoy" : n === h + 1 ? "Mañana" : DIA[new Date(n * 86400000).getUTCDay()] + " " + corta(n); };
 
-// Pagos por semana. Fuerte: la semana actual.
-function grafica(w, semanas) {
-  const tope = Math.max(1, ...semanas.map((s) => s.total)), g = w.addStack();
-  g.layoutHorizontally();
-  g.bottomAlignContent();
+// Pagos por semana, con eje. Es una imagen, así que usa colores que se leen en claro y en oscuro.
+function grafica(w, semanas, ancho, alto) {
+  const eje = 45, pie = 18, arriba = 7, h = alto - pie - arriba, g = ancho - eje;
+  const mayor = Math.max(1, ...semanas.map((s) => s.total)), base = Math.pow(10, Math.floor(Math.log10(mayor / 4)));
+  const paso = [1, 2, 2.5, 5, 10].map((k) => k * base).find((k) => k * 4 >= mayor), y = (v) => arriba + h - (v / (paso * 4)) * h;
+  const c = new DrawContext();
+  c.size = new Size(ancho, alto);
+  c.opaque = false;
+  c.respectScreenScale = true;
+  c.setFont(Font.systemFont(11));
+  c.setTextColor(new Color("#7F8585"));
+  for (let k = 0; k <= 4; k++) {
+    c.setFillColor(new Color("#808686", 0.45));
+    c.fillRect(new Rect(0, y(k * paso), g, 0.5));
+    c.setTextAlignedLeft();
+    c.drawTextInRect(pesos(k * paso).slice(1), new Rect(g + 5, y(k * paso) - 7, eje - 5, 14));
+  }
+  const col = g / semanas.length;
   semanas.forEach((s, i) => {
-    if (i) g.addSpacer();
-    const c = g.addStack();
-    c.layoutVertically();
-    c.centerAlignContent();
-    c.size = new Size(46, 0);
-    const centro = (pinta) => { const f = fila(c); f.addSpacer(); pinta(f); f.addSpacer(); };
-    centro((f) => texto(f, s.total >= 1000 ? "$" + (s.total / 1000).toFixed(1) + "k" : pesos(s.total), 11, i ? GRIS : TINTA, i ? "regular" : "semi"));
-    c.addSpacer(3);
-    centro((f) => { const b = f.addStack(); b.size = new Size(26, Math.max(3, Math.round((s.total / tope) * 64))); b.cornerRadius = 3; b.backgroundColor = i ? VERDE_CLARO : VERDE; });
-    c.addSpacer(4);
-    centro((f) => texto(f, corta(s.lunes), 11, GRIS));
+    const b = 24, p = new Path(), alta = s.total > 0 ? Math.max(3, arriba + h - y(s.total)) : 0;
+    p.addRoundedRect(new Rect(i * col + (col - b) / 2, arriba + h - alta, b, alta), Math.min(4, alta / 2), Math.min(4, alta / 2));
+    c.addPath(p);
+    c.setFillColor(new Color("#3FA79B", i ? 0.5 : 1));
+    c.fillPath();
+    c.setTextAlignedCenter();
+    c.drawTextInRect(corta(s.lunes), new Rect(i * col, alto - 14, col, 14));
   });
+  const img = w.addImage(c.getImage());
+  img.imageSize = new Size(ancho, alto);
 }
 
 function grandePulso(w, x, viejo, extra = false) {
   const { s, luego, at } = x;
   parejas(w, (f) => texto(f, "Pulso semanal", 17, TINTA, "semi"), (f) => texto(f, viejo ? "Al " + momento(at) : rango(s), 13, GRIS));
   w.addSpacer(8);
-  cuadro(w, rotulo(s) + " esta semana", pesos(Math.abs(s.queda)), s.queda < 0 ? ROJO : TINTA, ["Tienes " + pesos(s.antes + s.sueldo + s.fondo), "Apartas " + pesos(s.apartas), "Pagas " + pesos(s.pagas)]);
+  const f = fila(w), debe = s.suyos.filter((p) => !p.hecho);
+  [["Por pagar", pesos(debe.reduce((t, p) => t + p.monto, 0)), debe.length === 0 ? "Sin pagos" : debe.length === 1 ? "1 pago" : debe.length + " pagos", TINTA],
+    [rotulo(s), pesos(Math.abs(s.queda)), "", s.queda < 0 ? ROJO : TINTA]].forEach(([k, v, pie, color], i) => {
+    if (i) f.addSpacer(8);
+    const c = f.addStack();
+    c.layoutVertically();
+    c.size = new Size(147, 0);
+    c.backgroundColor = CUADRO;
+    c.cornerRadius = 12;
+    c.setPadding(8, 12, 8, 12);
+    parejas(c, (a) => texto(a, k, 13, GRIS), (a) => { if (pie) texto(a, pie, 13, GRIS); });
+    parejas(c, (a) => texto(a, v, 28, color, "bold"), () => {});
+  });
   w.addSpacer(10);
   texto(w, "Pagos y cortes", 15, TINTA, "semi");
   if (s.fondo) renglonPulso(w, extra, "arrow.down.circle", "Saca del fondo", pesos(s.fondo), VERDE);
@@ -101,13 +127,18 @@ function grandePulso(w, x, viejo, extra = false) {
   if (!extra) return;
   texto(w, "Pagos por semana", 15, TINTA, "semi");
   w.addSpacer(4);
-  grafica(w, [s, ...luego].slice(0, 6));
+  grafica(w, [s, ...luego].slice(0, 6), 302, 96);
   const mal = luego.find((l) => l.queda < 0);
-  if (mal) { w.addSpacer(8); const f = fila(w); icono(f, "exclamationmark.triangle", ROJO); f.addSpacer(8); texto(f, "Semana del " + corta(mal.lunes) + ": faltan " + pesos(-mal.queda), 13, ROJO); }
+  if (!mal && !x.falta) return;
+  w.addSpacer(6);
+  const a = fila(w);
+  icono(a, "exclamationmark.triangle", mal ? ROJO : AMBAR);
+  a.addSpacer(8);
+  texto(a, mal ? "Semana del " + corta(mal.lunes) + ": faltan " + pesos(-mal.queda) : "Falta: " + x.falta, 13, mal ? ROJO : GRIS);
 }
 
 function renglonPulso(w, extra, simbolo, que, valor, color) {
-  w.addSpacer(extra ? 13 : 9);
+  w.addSpacer(extra ? 16 : 9);
   const f = fila(w);
   icono(f, simbolo, color || GRIS);
   f.addSpacer(8);
