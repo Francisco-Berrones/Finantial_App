@@ -316,6 +316,8 @@ export default function MainApp({ session }) {
         <motion.div key="tarjetaDetalle" variants={screenVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.22, ease: "easeOut" }}>
         <TarjetaDetalleView
           tarjeta={tarjetas.find((t) => t.id === detalleTarjetaId)}
+          tarjetas={tarjetas}
+          comprasMsi={comprasMsi}
           categorias={categorias}
           movimientos={movimientos}
           crearCategoria={crearCategoria}

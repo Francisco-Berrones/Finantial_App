@@ -29,6 +29,19 @@ export function etiquetaMes(clave, formato = "long") {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
+export function etiquetaConAnio(mes) {
+  const anio = mes.slice(0, 4);
+  return anio === String(new Date().getFullYear()) ? etiquetaMes(mes) : `${etiquetaMes(mes)} ${anio}`;
+}
+
+// Meses seguidos de `desde` a `hasta`, sin saltarse los que no tienen nada.
+export function rangoDeMeses(desde, hasta, minimo = 1) {
+  const [anio, mes] = desde.split("-").map(Number);
+  const [anioFin, mesFin] = hasta.split("-").map(Number);
+  const cuantos = Math.max(minimo, (anioFin - anio) * 12 + mesFin - mes + 1);
+  return Array.from({ length: cuantos }, (_, i) => claveMes(new Date(anio, mes - 1 + i, 1)));
+}
+
 // Último corte ya cerrado antes de `hoy`. El día del corte todavía cuenta como
 // periodo abierto: se cierra al terminar ese día.
 export function ultimoCorteCerrado(diaCorte, hoy) {

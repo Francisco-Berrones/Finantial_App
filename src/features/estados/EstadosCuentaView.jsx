@@ -1,25 +1,72 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { fmt, fmtDiaCorto } from "../../shared/format";
-import { claveMes, estadosDeTarjeta, etiquetaMes, etiquetaTarjeta, pagosPorMes, proximosPorMes } from "./estadosDeCuenta";
+import { estadosDeTarjeta, etiquetaConAnio, etiquetaTarjeta, pagosPorMes, proximosPorMes, rangoDeMeses } from "./estadosDeCuenta";
+import { MesActual, MesDeslizable, MesesBarras } from "./MesesNav";
 
 const ESTATUS = { cerrado: "Falta pagarlo", abierto: "Periodo abierto", futuro: "Mensualidades comprometidas" };
 const estatusDe = (e) => (e.atrasado ? "Atrasado" : ESTATUS[e.tipo]);
 const MESES_MINIMOS = 6;
 
-function etiquetaConAnio(mes) {
-  const anio = mes.slice(0, 4);
-  return anio === String(new Date().getFullYear()) ? etiquetaMes(mes) : `${etiquetaMes(mes)} ${anio}`;
+function Proximos({ tarjetas, proximos, mes, onMes, onAbrir }) {
+  if (proximos.length === 0) return <p className="ec-vacio">No tienes pagos de tarjetas por venir.</p>;
+  const meses = rangoDeMeses(proximos[0].mes, proximos[proximos.length - 1].mes, MESES_MINIMOS);
+  const activo = meses.includes(mes) ? mes : meses[0];
+  const actual = proximos.find((m) => m.mes === activo);
+  const nav = { meses, activo, onMes };
+  return (
+    <>
+      <MesesBarras {...nav} totales={new Map(proximos.map((m) => [m.mes, m.total]))} />
+      <MesActual {...nav} total={actual?.total || 0} titulo={etiquetaConAnio(activo)} />
+      <MesDeslizable {...nav}>
+        {actual ? (
+          <section className="ec-card" data-testid={`estados-mes-${activo}`}>
+            {actual.filas.map(({ tarjeta, estado }) => (
+              <button className="ec-fila ec-fila-btn" key={tarjeta.id} data-testid={`estados-fila-${activo}-${tarjeta.id}`} onClick={() => onAbrir(tarjeta.id, activo)}>
+                <span>
+                  <span className="ec-fila-nombre">{etiquetaTarjeta(tarjeta, tarjetas)} · {fmtDiaCorto(estado.limite)}</span>
+                  <span className={`ec-estatus ${estado.atrasado ? "atrasado" : estado.tipo}`}>{estatusDe(estado)}</span>
+                </span>
+                <span className="mono">{fmt(estado.total)}</span>
+              </button>
+            ))}
+          </section>
+        ) : (
+          <p className="ec-nota centrada">Todavía no hay nada comprometido para este mes.</p>
+        )}
+      </MesDeslizable>
+    </>
+  );
 }
 
-function rangoDeMeses(estados) {
-  const [anio, mes] = estados[0].mes.split("-").map(Number);
-  const [anioFin, mesFin] = estados[estados.length - 1].mes.split("-").map(Number);
-  const cuantos = Math.max(MESES_MINIMOS, (anioFin - anio) * 12 + mesFin - mes + 1);
-  return Array.from({ length: cuantos }, (_, i) => claveMes(new Date(anio, mes - 1 + i, 1)));
+function Pasados({ pasados }) {
+  const [mes, setMes] = useState(null);
+  if (pasados.length === 0) return <p className="ec-vacio">Aquí verás lo que ya pagaste cada mes, cuando registres pagos a tus tarjetas.</p>;
+  // `pasados` viene del más reciente al más viejo.
+  const meses = rangoDeMeses(pasados[pasados.length - 1].mes, pasados[0].mes);
+  const activo = meses.includes(mes) ? mes : pasados[0].mes;
+  const actual = pasados.find((m) => m.mes === activo);
+  const nav = { meses, activo, onMes: setMes };
+  return (
+    <>
+      <MesesBarras {...nav} totales={new Map(pasados.map((m) => [m.mes, m.total]))} />
+      <MesActual {...nav} total={actual?.total || 0} titulo={`Pagaste en ${etiquetaConAnio(activo).toLowerCase()}`} />
+      <MesDeslizable {...nav}>
+        {actual ? (
+          <section className="ec-card" data-testid={`estados-pasado-${activo}`}>
+            {actual.filas.map((f) => (
+              <div className="ec-fila" key={f.id}><span className="ec-fila-nombre">{f.nombre}</span><span className="mono">{fmt(f.monto)}</span></div>
+            ))}
+          </section>
+        ) : (
+          <p className="ec-nota centrada">No registraste pagos a tarjetas este mes.</p>
+        )}
+      </MesDeslizable>
+    </>
+  );
 }
 
-function Todas({ tarjetas, proximos, pasados, sinFechas, onAbrir }) {
+function Todas({ tarjetas, proximos, pasados, sinFechas, mes, onMes, onAbrir }) {
   const [verPasados, setVerPasados] = useState(false);
   return (
     <>
@@ -29,35 +76,10 @@ function Todas({ tarjetas, proximos, pasados, sinFechas, onAbrir }) {
       </div>
 
       {verPasados ? (
-        pasados.length === 0 ? (
-          <p className="ec-vacio">Aquí verás lo que ya pagaste cada mes, cuando registres pagos a tus tarjetas.</p>
-        ) : (
-          pasados.map((m) => (
-            <section className="ec-card" key={m.mes} data-testid={`estados-pasado-${m.mes}`}>
-              <div className="ec-card-head"><h2>Pagaste en {etiquetaConAnio(m.mes).toLowerCase()}</h2><strong className="mono">{fmt(m.total)}</strong></div>
-              {m.filas.map((f) => (
-                <div className="ec-fila" key={f.id}><span className="ec-fila-nombre">{f.nombre}</span><span className="mono">{fmt(f.monto)}</span></div>
-              ))}
-            </section>
-          ))
-        )
+        <Pasados pasados={pasados} />
       ) : (
         <>
-          {proximos.length === 0 && <p className="ec-vacio">No tienes pagos de tarjetas por venir.</p>}
-          {proximos.map((m) => (
-            <section className="ec-card" key={m.mes} data-testid={`estados-mes-${m.mes}`}>
-              <div className="ec-card-head"><h2>{etiquetaConAnio(m.mes)}</h2><strong className="mono">{fmt(m.total)}</strong></div>
-              {m.filas.map(({ tarjeta, estado }) => (
-                <button className="ec-fila ec-fila-btn" key={tarjeta.id} data-testid={`estados-fila-${m.mes}-${tarjeta.id}`} onClick={() => onAbrir(tarjeta.id, m.mes)}>
-                  <span>
-                    <span className="ec-fila-nombre">{etiquetaTarjeta(tarjeta, tarjetas)} · {fmtDiaCorto(estado.limite)}</span>
-                    <span className={`ec-estatus ${estado.atrasado ? "atrasado" : estado.tipo}`}>{estatusDe(estado)}</span>
-                  </span>
-                  <span className="mono">{fmt(estado.total)}</span>
-                </button>
-              ))}
-            </section>
-          ))}
+          <Proximos tarjetas={tarjetas} proximos={proximos} mes={mes} onMes={onMes} onAbrir={onAbrir} />
           {sinFechas.length > 0 && (
             <p className="ec-vacio">Falta el día de corte y de pago de {sinFechas.map((t) => etiquetaTarjeta(t, tarjetas)).join(", ")}. Agrégalos en el detalle de la tarjeta.</p>
           )}
@@ -76,72 +98,59 @@ function DeTarjeta({ tarjeta, estados, mes, onMes, onPagar, onVerTarjeta }) {
       </div>
     );
   }
-  const meses = rangoDeMeses(estados);
+  const meses = rangoDeMeses(estados[0].mes, estados[estados.length - 1].mes, MESES_MINIMOS);
   const mesActivo = meses.includes(mes) ? mes : estados[0].mes;
   const porMes = new Map(estados.map((e) => [e.mes, e]));
-  const maximo = Math.max(...estados.map((e) => e.total), 1);
   const estado = porMes.get(mesActivo);
+  const nav = { meses, activo: mesActivo, onMes };
 
   return (
     <>
-      <div className="ec-barras">
-        {meses.map((m) => {
-          const total = porMes.get(m)?.total || 0;
-          return (
-            <button key={m} className={`ec-barra ${m === mesActivo ? "activa" : ""}`} aria-pressed={m === mesActivo} aria-label={`${etiquetaConAnio(m)}: ${fmt(total)}`} data-testid={`estados-barra-${m}`} onClick={() => onMes(m)}>
-              <span className="ec-barra-area"><span className="ec-barra-valor" style={{ height: `${Math.max(3, (total / maximo) * 100)}%` }} /></span>
-              <span className="ec-barra-mes">{etiquetaMes(m, "short")}</span>
-            </button>
-          );
-        })}
-      </div>
+      <MesesBarras {...nav} totales={new Map(estados.map((e) => [e.mes, e.total]))} />
+      <MesActual
+        {...nav}
+        total={estado?.total || 0}
+        titulo={estado && estado.tipo !== "futuro" ? `${etiquetaConAnio(mesActivo)} · ${estatusDe(estado)}` : etiquetaConAnio(mesActivo)}
+        estatus={!estado ? "" : estado.atrasado ? "atrasado" : estado.tipo}
+      />
 
-      {!estado ? (
-        <>
-          <p className="ec-estatus futuro">{etiquetaConAnio(mesActivo)}</p>
-          <p className="ec-total mono" data-testid="estados-total">{fmt(0)}</p>
-          <p className="ec-nota">Todavía no hay nada comprometido para este mes.</p>
-        </>
-      ) : (
-        <>
-          <p className={`ec-estatus ${estado.atrasado ? "atrasado" : estado.tipo}`}>{etiquetaConAnio(mesActivo)} · {estatusDe(estado)}</p>
-          <p className="ec-total mono" data-testid="estados-total">{fmt(estado.total)}</p>
-          <p className="ec-nota">{estado.tipo === "cerrado" ? "Cerró" : "Corta"} el {fmtDiaCorto(estado.corte)} · Paga antes del {fmtDiaCorto(estado.limite)}</p>
+      <MesDeslizable {...nav}>
+        {!estado ? (
+          <p className="ec-nota centrada">Todavía no hay nada comprometido para este mes.</p>
+        ) : (
+          <>
+            <p className="ec-nota centrada">{estado.tipo === "cerrado" ? "Cerró" : "Corta"} el {fmtDiaCorto(estado.corte)} · Paga antes del {fmtDiaCorto(estado.limite)}</p>
 
-          <section className="ec-card">
-            <div className="ec-fila"><span>Mensualidades</span><span className="mono" data-testid="estados-mensualidades">{fmt(estado.totalMensualidades)}</span></div>
-            <div className="ec-fila"><span>Compras</span><span className="mono" data-testid="estados-compras">{fmt(estado.totalCompras)}</span></div>
-          </section>
+            {estado.tipo !== "futuro" && estado.total > 0 && (
+              <button className="ec-pagar" data-testid="estados-pagar-button" onClick={() => onPagar(tarjeta.id)}>Registrar pago</button>
+            )}
 
-          {estado.mensualidades.length > 0 && (
-            <section>
-              <h2 className="ec-subtitulo">Mensualidades</h2>
-              {estado.mensualidades.map((m) => (
-                <div className="ec-mov" key={m.id}><span><span className="ec-fila-nombre">{m.descripcion}</span><span className="ec-mov-sub">{m.numero} de {m.meses}</span></span><span className="mono">{fmt(m.monto)}</span></div>
-              ))}
-            </section>
-          )}
+            {estado.mensualidades.length > 0 && (
+              <section className="ec-card">
+                <div className="ec-card-head"><h3>Mensualidades</h3><strong className="mono" data-testid="estados-mensualidades">{fmt(estado.totalMensualidades)}</strong></div>
+                {estado.mensualidades.map((m) => (
+                  <div className="ec-mov" key={m.id}><span><span className="ec-fila-nombre">{m.descripcion}</span><span className="ec-mov-sub">{m.numero} de {m.meses}</span></span><span className="mono">{fmt(m.monto)}</span></div>
+                ))}
+              </section>
+            )}
 
-          {estado.tipo === "futuro" ? (
-            <p className="ec-nota">Las compras nuevas de ese periodo se irán sumando aquí.</p>
-          ) : (
-            <section>
-              <h2 className="ec-subtitulo">Compras</h2>
-              {estado.compras.map((c) => (
-                <div className="ec-mov" key={c.id}><span><span className="ec-fila-nombre">{c.nota || c.categoria?.nombre || "Compra"}</span><span className="ec-mov-sub">{fmtDiaCorto(c.fecha)}</span></span><span className="mono">{fmt(c.monto)}</span></div>
-              ))}
-              {estado.compras.length === 0 && estado.sinDetalle === 0 && <p className="ec-nota">Sin compras en este periodo.</p>}
-              {estado.sinDetalle > 0 && (
-                <div className="ec-mov" data-testid="estados-sin-detalle"><span className="ec-mov-sub">Saldo sin movimientos registrados</span><span className="mono">{fmt(estado.sinDetalle)}</span></div>
-              )}
-            </section>
-          )}
-
-          {estado.tipo !== "futuro" && estado.total > 0 && (
-            <button className="ec-pagar" data-testid="estados-pagar-button" onClick={() => onPagar(tarjeta.id)}>Registrar pago</button>
-          )}
-        </>
-      )}
+            {estado.tipo === "futuro" ? (
+              <p className="ec-nota centrada">Las compras nuevas de ese periodo se irán sumando aquí.</p>
+            ) : (
+              <section className="ec-card">
+                <div className="ec-card-head"><h3>Compras</h3><strong className="mono" data-testid="estados-compras">{fmt(estado.totalCompras)}</strong></div>
+                {estado.compras.map((c) => (
+                  <div className="ec-mov" key={c.id}><span><span className="ec-fila-nombre">{c.nota || c.categoria?.nombre || "Compra"}</span><span className="ec-mov-sub">{fmtDiaCorto(c.fecha)}</span></span><span className="mono">{fmt(c.monto)}</span></div>
+                ))}
+                {estado.compras.length === 0 && estado.sinDetalle === 0 && <p className="ec-mov-sub">Sin compras en este periodo.</p>}
+                {estado.sinDetalle > 0 && (
+                  <div className="ec-mov" data-testid="estados-sin-detalle"><span className="ec-mov-sub">Saldo sin movimientos registrados</span><span className="mono">{fmt(estado.sinDetalle)}</span></div>
+                )}
+              </section>
+            )}
+          </>
+        )}
+      </MesDeslizable>
       <button className="ec-secundario" data-testid="estados-ver-tarjeta-button" onClick={() => onVerTarjeta(tarjeta.id)}>Ver tarjeta y límite</button>
     </>
   );
@@ -180,27 +189,35 @@ export default function EstadosCuentaView({ tarjetas, comprasMsi, movimientos, s
         .ec-tabs button { flex: 1; min-height: 44px; border: none; border-radius: 12px; background: none; font-size: 14px; font-weight: 600; }
         .ec-tabs button.activo { background: var(--surface-hi); }
         .ec-card { background: var(--surface); border-radius: 16px; padding: 12px 16px; margin-bottom: 16px; }
-        .ec-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0 8px; font-size: 20px; }
-        .ec-card-head h2 { font-size: 17px; font-weight: 600; margin: 0; }
+        .ec-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0 6px; font-size: 16px; }
+        .ec-card-head h3 { font-size: 16px; font-weight: 600; margin: 0; }
         .ec-fila, .ec-mov { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; font-size: 15px; text-align: left; }
-        .ec-fila-btn { background: none; border: none; }
+        .ec-fila-btn { min-height: 64px; background: none; border: none; } .ec-fila-btn + .ec-fila-btn { border-top: 1px solid var(--surface-hi); }
         .ec-fila .mono, .ec-mov .mono { font-weight: 600; flex-shrink: 0; }
         .ec-fila-nombre { display: block; font-weight: 500; overflow-wrap: anywhere; }
         .ec-mov-sub { display: block; font-size: 13px; color: var(--on-surface-variant); }
         .ec-estatus { display: block; font-size: 13px; margin: 0; color: var(--on-surface-variant); }
         .ec-estatus.abierto { color: var(--abierto); } .ec-estatus.cerrado { color: var(--cerrado); } .ec-estatus.atrasado { color: var(--expense); font-weight: 600; }
-        .ec-barras { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 16px; }
-        .ec-barra { flex: 1 0 38px; background: none; border: none; padding: 0; }
-        .ec-barra-area { display: flex; align-items: flex-end; height: 112px; }
+        .ec-barras { position: relative; display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px 8px; padding: 0 16px; scrollbar-width: none; }
+        .ec-barras::-webkit-scrollbar { display: none; }
+        .ec-barra { flex: 1 0 46px; max-width: 84px; background: none; border: none; padding: 0; }
+        .ec-barra-monto { display: block; margin-bottom: 4px; font-size: 12px; color: var(--on-surface-variant); white-space: nowrap; }
+        .ec-barra-area { display: flex; align-items: flex-end; height: 64px; }
         .ec-barra-valor { width: 100%; border-radius: 6px; background: var(--barra); }
         .ec-barra.activa .ec-barra-valor { background: var(--primary); }
-        .ec-barra-mes { display: block; margin-top: 6px; padding-bottom: 4px; font-size: 12px; color: var(--on-surface-variant); }
-        .ec-barra.activa .ec-barra-mes { color: var(--on-surface); font-weight: 700; }
-        .ec-total { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0; }
+        .ec-barra-mes { display: block; margin-top: 6px; padding-bottom: 4px; font-size: 12px; color: var(--on-surface-variant); white-space: nowrap; }
+        .ec-barra.activa .ec-barra-mes, .ec-barra.activa .ec-barra-monto { color: var(--on-surface); font-weight: 700; }
+        .ec-mes { position: sticky; top: 68px; z-index: 9; display: flex; align-items: center; gap: 8px; margin: 0 -16px 8px; padding: 8px 16px; background: var(--bg); }
+        .ec-mes-centro { flex: 1; min-width: 0; text-align: center; }
+        .ec-mes-centro h2 { font-size: 14px; font-weight: 600; }
+        .ec-flecha { width: 44px; height: 44px; flex-shrink: 0; border: none; border-radius: 9999px; background: var(--surface); display: flex; align-items: center; justify-content: center; }
+        .ec-root .ec-flecha:disabled { opacity: 0.35; cursor: default; }
+        .ec-deslizable { min-height: 180px; touch-action: pan-y; }
+        .ec-total { font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
         .ec-nota { font-size: 14px; color: var(--on-surface-variant); margin: 0 0 16px; }
-        .ec-subtitulo { font-size: 16px; font-weight: 600; margin: 16px 0 4px; }
-        .ec-pagar, .ec-secundario { width: 100%; min-height: 48px; border-radius: 9999px; font-size: 15px; font-weight: 600; margin-top: 16px; }
-        .ec-pagar { border: none; } .ec-secundario { background: none; border: 1px solid var(--outline-variant); }
+        .ec-nota.centrada { text-align: center; }
+        .ec-pagar, .ec-secundario { width: 100%; min-height: 48px; border-radius: 9999px; font-size: 15px; font-weight: 600; }
+        .ec-pagar { border: none; margin-bottom: 16px; } .ec-secundario { background: none; border: 1px solid var(--outline-variant); }
         .ec-vacio { color: var(--on-surface-variant); font-size: 14px; line-height: 1.5; padding: 16px 4px; margin: 0; }
       `}</style>
 
@@ -210,9 +227,9 @@ export default function EstadosCuentaView({ tarjetas, comprasMsi, movimientos, s
       </div>
 
       <div className="ec-chips">
-        <button className={`ec-chip ${!activa ? "activo" : ""}`} data-testid="estados-chip-todas" onClick={() => onSeleccion(null)}>Todas</button>
+        <button className={`ec-chip ${!activa ? "activo" : ""}`} data-testid="estados-chip-todas" onClick={() => onSeleccion({ mes: seleccion?.mes })}>Todas</button>
         {tarjetas.map((t) => (
-          <button key={t.id} className={`ec-chip ${activa?.tarjeta.id === t.id ? "activo" : ""}`} data-testid={`estados-chip-${t.id}`} onClick={() => onSeleccion({ tarjetaId: t.id })}>{etiquetaTarjeta(t, tarjetas)}</button>
+          <button key={t.id} className={`ec-chip ${activa?.tarjeta.id === t.id ? "activo" : ""}`} data-testid={`estados-chip-${t.id}`} onClick={() => onSeleccion({ tarjetaId: t.id, mes: seleccion?.mes })}>{etiquetaTarjeta(t, tarjetas)}</button>
         ))}
       </div>
 
@@ -224,6 +241,8 @@ export default function EstadosCuentaView({ tarjetas, comprasMsi, movimientos, s
           proximos={proximosPorMes(porTarjeta)}
           pasados={pagosPorMes(movimientos, tarjetas)}
           sinFechas={tarjetas.filter((t) => !t.dia_corte || !t.dia_pago)}
+          mes={seleccion?.mes}
+          onMes={(mes) => onSeleccion({ mes })}
           onAbrir={(tarjetaId, mes) => onSeleccion({ tarjetaId, mes })}
         />
       )}

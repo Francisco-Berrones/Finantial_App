@@ -8,53 +8,40 @@ vi.mock("./useMsiDetalle", () => ({
 }));
 
 describe("TarjetaDetalleView", () => {
-  it("shows 'No capturado' when dia_corte/dia_pago are missing", () => {
+  it("asks for the dates when dia_corte/dia_pago are missing", () => {
     useMsiDetalle.mockReturnValue({ compras: [], cargando: false, fetchMsi: vi.fn() });
-    const tarjeta = { id: "t1", nombre: "Oro", dia_corte: null, dia_pago: null };
+    const tarjeta = { id: "t1", nombre: "Oro", saldo_usado: 0, dia_corte: null, dia_pago: null };
     render(<TarjetaDetalleView tarjeta={tarjeta} onBack={vi.fn()} />);
-    expect(screen.getAllByText("No capturado")).toHaveLength(2);
+    expect(screen.getByText("Faltan fechas de corte y pago")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("tarjeta-detalle-agregar-fechas"));
+    expect(screen.getByTestId("tarjeta-detalle-dia-corte-input")).toBeInTheDocument();
   });
 
-  it("shows saldo a pagar with fecha límite, and a note that saldo actual is a different, larger number", () => {
+  it("shows what is due, its date and the available credit once, apart from the total debt", () => {
     useMsiDetalle.mockReturnValue({ compras: [], cargando: false, fetchMsi: vi.fn() });
     const tarjeta = {
-      id: "t1",
-      nombre: "Oro",
-      dia_corte: 25,
-      dia_pago: 15,
-      saldo_usado: 5800,
-      saldo_a_pagar: 4587,
-      fecha_limite_pago: "2026-08-15",
-      saldo_proximo_corte: 1213,
+      id: "t1", nombre: "Titular", banco: "Nu", linea_total: 10000,
+      dia_corte: 25, dia_pago: 15, saldo_usado: 5800, saldo_a_pagar: 4587, fecha_limite_pago: "2099-08-15",
     };
     render(<TarjetaDetalleView tarjeta={tarjeta} onBack={vi.fn()} />);
 
-    expect(screen.getByTestId("tarjeta-detalle-saldo-pagar")).toHaveTextContent("$4,587.00");
-    expect(screen.getByText(/corte del 25/)).toBeInTheDocument();
-    expect(screen.getByText(/fecha límite: 15 ago\.?\s*2026/)).toBeInTheDocument();
+    const resumen = screen.getByTestId("tarjeta-detalle-resumen");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Nu");
+    expect(resumen).toHaveTextContent("A pagar$4,587.00Paga el 15 Ago");
+    expect(resumen).toHaveTextContent("Disponible $4,200.00 de $10,000.00");
     expect(screen.getByTestId("tarjeta-detalle-saldo-actual")).toHaveTextContent("$5,800.00");
-    expect(screen.getByText(/Incluye \$1,213.00 que todavía no toca pagar/)).toBeInTheDocument();
+    expect(screen.queryByTestId("tarjeta-detalle-agregar-fechas")).not.toBeInTheDocument();
   });
 
-  it("shows an explicit 'aún no se registra un corte' message instead of $0 when saldo_a_pagar is null", () => {
+  it("shows the next payment instead of $0 when no corte has been registered yet", () => {
     useMsiDetalle.mockReturnValue({ compras: [], cargando: false, fetchMsi: vi.fn() });
     const tarjeta = {
-      id: "t1",
-      nombre: "Oro",
-      dia_corte: 25,
-      dia_pago: 15,
-      linea_total: 10000,
-      saldo_usado: 1200,
-      saldo_a_pagar: null,
-      fecha_limite_pago: null,
-      saldo_proximo_corte: 1200,
+      id: "t1", nombre: "Oro", dia_corte: 25, dia_pago: 15, linea_total: 10000,
+      saldo_usado: 1200, saldo_a_pagar: null, fecha_limite_pago: null,
     };
     render(<TarjetaDetalleView tarjeta={tarjeta} onBack={vi.fn()} />);
-
-    expect(screen.getByText("Aún no se registra un corte para esta tarjeta.")).toBeInTheDocument();
-    expect(screen.getByTestId("tarjeta-detalle-saldo-pagar-sin-dato")).toBeInTheDocument();
+    expect(screen.getByTestId("tarjeta-detalle-resumen")).toHaveTextContent("Próximo pago$1,200.00");
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
-    expect(screen.getByTestId("tarjeta-detalle-saldo-actual")).toHaveTextContent("$1,200.00");
   });
 
   it("shows días restantes when dia_corte/dia_pago are set", () => {
@@ -65,11 +52,33 @@ describe("TarjetaDetalleView", () => {
     expect(screen.getByText("Día 5")).toBeInTheDocument();
   });
 
-  it("shows the empty state when there are no compras a MSI", () => {
+  it("opens on movimientos when there are no compras a meses, one list at a time", () => {
     useMsiDetalle.mockReturnValue({ compras: [], cargando: false, fetchMsi: vi.fn() });
     const tarjeta = { id: "t1", nombre: "Oro", dia_corte: 15, dia_pago: 5 };
-    render(<TarjetaDetalleView tarjeta={tarjeta} onBack={vi.fn()} />);
+    const movimientos = [
+      { id: "m1", tipo_accion: "gasto_credito", target_id: "t1", monto: 350, fecha: "2026-12-20T12:00:00", nota: "Súper", categoria: { nombre: "Comida" } },
+      { id: "m2", tipo_accion: "pago_tarjeta", target_id: "t1", monto: 900, fecha: "2026-12-21T12:00:00", nota: "" },
+      { id: "m3", tipo_accion: "gasto_credito", target_id: "otra", monto: 1, fecha: "2026-12-22T12:00:00", nota: "De otra tarjeta" },
+    ];
+    render(<TarjetaDetalleView tarjeta={tarjeta} movimientos={movimientos} onBack={vi.fn()} />);
+    expect(screen.getByTestId("tarjeta-detalle-mov-m1")).toHaveTextContent("Súper20 Dic · Comida$350.00");
+    expect(screen.getByTestId("tarjeta-detalle-mov-m2")).toHaveTextContent("Pago a tarjeta21 Dic$900.00");
+    expect(screen.queryByText("De otra tarjeta")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("msi-empty-state")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("tarjeta-tab-meses"));
     expect(screen.getByTestId("msi-empty-state")).toBeInTheDocument();
+    expect(screen.queryByTestId("tarjeta-detalle-mov-m1")).not.toBeInTheDocument();
+  });
+
+  it("shows four compras a meses and the rest on demand", () => {
+    const compra = (n) => ({ id: `c${n}`, descripcion: `Compra ${n}`, mensualidad: 100, meses_transcurridos: 1, meses_total: 6, saldo_pendiente: 500 });
+    useMsiDetalle.mockReturnValue({ compras: [1, 2, 3, 4, 5, 6].map(compra), cargando: false, fetchMsi: vi.fn() });
+    render(<TarjetaDetalleView tarjeta={{ id: "t1", nombre: "Oro", dia_corte: 15, dia_pago: 5 }} onBack={vi.fn()} />);
+    expect(screen.getByText("$600.00")).toBeInTheDocument(); // lo que pagas al mes suma todas
+    expect(screen.queryByTestId("msi-row-c5")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("msi-ver-todas"));
+    expect(screen.getByTestId("msi-row-c6")).toBeInTheDocument();
   });
 
   it("renders active compras a MSI with mensualidad and progreso", () => {
@@ -90,7 +99,7 @@ describe("TarjetaDetalleView", () => {
     const tarjeta = { id: "t1", nombre: "Oro", dia_corte: 15, dia_pago: 5 };
     render(<TarjetaDetalleView tarjeta={tarjeta} onBack={vi.fn()} />);
     expect(screen.getByText("Laptop")).toBeInTheDocument();
-    expect(screen.getByText("2 / 12 meses transcurridos")).toBeInTheDocument();
+    expect(screen.getByText("2 de 12 · Restan $8,000.00")).toBeInTheDocument();
   });
 
   it("calls onBack when the back button is clicked", () => {
@@ -114,6 +123,18 @@ describe("TarjetaDetalleView", () => {
     fireEvent.click(screen.getByTestId("tarjeta-detalle-guardar-button"));
 
     expect(onGuardarCortePago).toHaveBeenCalledWith("t1", { diaCorte: "15", diaPago: "5" });
+    await waitFor(() => expect(screen.queryByTestId("tarjeta-ajustes")).not.toBeInTheDocument());
+  });
+
+  it("does not save a day that does not exist", () => {
+    useMsiDetalle.mockReturnValue({ compras: [], cargando: false, fetchMsi: vi.fn() });
+    const onGuardarCortePago = vi.fn();
+    render(<TarjetaDetalleView tarjeta={{ id: "t1", nombre: "Oro", dia_corte: 15, dia_pago: 5 }} onBack={vi.fn()} onGuardarCortePago={onGuardarCortePago} />);
+    fireEvent.click(screen.getByTestId("tarjeta-detalle-editar-button"));
+    fireEvent.change(screen.getByTestId("tarjeta-detalle-dia-corte-input"), { target: { value: "45" } });
+    fireEvent.click(screen.getByTestId("tarjeta-detalle-guardar-button"));
+    expect(screen.getByRole("alert")).toHaveTextContent("del 1 al 31");
+    expect(onGuardarCortePago).not.toHaveBeenCalled();
   });
 
   it("registers a new compra a meses and refreshes the list and the parent", async () => {
@@ -124,6 +145,7 @@ describe("TarjetaDetalleView", () => {
     const tarjeta = { id: "t1", nombre: "Oro", dia_corte: 15, dia_pago: 5 };
     render(<TarjetaDetalleView tarjeta={tarjeta} onBack={vi.fn()} onRegistrada={onRegistrada} />);
 
+    fireEvent.click(screen.getByTestId("tarjeta-tab-meses"));
     fireEvent.click(screen.getByTestId("msi-add-link"));
     fireEvent.change(screen.getByTestId("nueva-compra-msi-descripcion-input"), { target: { value: "Laptop" } });
     fireEvent.change(screen.getByTestId("nueva-compra-msi-monto-input"), { target: { value: "12000" } });
@@ -155,6 +177,7 @@ describe("TarjetaDetalleView", () => {
       />
     );
 
+    fireEvent.click(screen.getByTestId("tarjeta-tab-meses"));
     fireEvent.click(screen.getByTestId("msi-add-link"));
     fireEvent.click(screen.getByTestId("nueva-compra-msi-categoria-abrir-button"));
     fireEvent.click(screen.getByTestId("categoria-picker-crear-nueva"));
@@ -184,6 +207,7 @@ describe("TarjetaDetalleView", () => {
     render(<TarjetaDetalleView tarjeta={{ id: "t1", nombre: "Titular", banco: "Nu", linea_total: 1000, saldo_usado: 300 }} onBack={vi.fn()} onPagar={onPagar} onEliminar={onEliminar} />);
     fireEvent.click(screen.getByTestId("tarjeta-detalle-pagar-button"));
     expect(onPagar).toHaveBeenCalledWith("t1");
+    fireEvent.click(screen.getByTestId("tarjeta-detalle-editar-button"));
     fireEvent.click(screen.getByTestId("tarjeta-eliminar"));
     expect(screen.getByRole("alert")).toHaveTextContent("deuda de $300.00");
     expect(onEliminar).not.toHaveBeenCalled();

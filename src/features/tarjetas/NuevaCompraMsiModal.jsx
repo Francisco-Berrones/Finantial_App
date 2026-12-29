@@ -48,6 +48,7 @@ export default function NuevaCompraMsiModal({ categorias, crearCategoria, onGuar
         .nueva-msi-titulo { font-size: 18px; font-weight: 700; color: var(--on-surface); }
         .nueva-msi-close { width: 32px; height: 32px; border-radius: 9999px; background: var(--surface-hi); border: none; color: var(--on-surface-variant); display: flex; align-items: center; justify-content: center; cursor: pointer; }
         .nueva-msi-body { flex: 1; overflow-y: auto; padding: 0 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }
+        .nueva-msi-body > * { flex-shrink: 0; }
 
         .nueva-msi-field label { display: block; font-size: 12px; font-weight: 500; color: var(--on-surface-variant); margin: 0 0 6px 4px; }
         .nueva-msi-field input { width: 100%; box-sizing: border-box; height: 52px; background: var(--surface); border: none; border-radius: 14px; padding: 0 16px; font-family: Inter, sans-serif; font-size: 16px; font-weight: 600; color: var(--on-surface); outline: none; }
